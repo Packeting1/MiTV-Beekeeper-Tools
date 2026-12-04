@@ -1,0 +1,3 @@
+DATA_DIR=${EDID_DATA_DIR:-/data/adb/hdr_vivid_2025}
+BIT=512
+OTHER_BIT=256
