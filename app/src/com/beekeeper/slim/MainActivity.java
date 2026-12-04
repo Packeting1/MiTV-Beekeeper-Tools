@@ -413,6 +413,7 @@ public class MainActivity extends Activity {
                 return;
               }
               if (g.kind == KIND_DB) updateNoHomeBox();
+              if (on) groupStatus.uncheckExclusive(g);
               updateDependents();
             }
           });

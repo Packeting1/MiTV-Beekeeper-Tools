@@ -56,7 +56,18 @@ final class GroupStatus extends Part {
     }
     if (a.voiceKey != null) a.voiceKey.syncVisible();
     if (a.micPairs != null) a.micPairs.syncVisible();
+    for (Group g : a.GROUPS) {
+      if (g.exclusive != null && g.box.isChecked()) uncheckExclusive(g);
+    }
     a.updatePending();
+  }
+
+  /** 勾选互斥模块时取消另一版。 */
+  void uncheckExclusive(Group g) {
+    if (g.exclusive == null) return;
+    for (Group x : a.GROUPS) {
+      if (g.exclusive.equals(x.modId) && x.box.isChecked()) x.box.setChecked(false);
+    }
   }
 
   /** 固件相关的模块在其它固件上：未安装的不能勾选，已安装的仍可取消。 */
@@ -73,6 +84,7 @@ final class GroupStatus extends Part {
             new DialogInterface.OnClickListener() {
               public void onClick(DialogInterface d, int w) {
                 g.box.setChecked(true);
+                uncheckExclusive(g);
                 updateDependents();
               }
             })

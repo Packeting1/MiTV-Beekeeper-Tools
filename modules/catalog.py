@@ -88,6 +88,12 @@ def load(root=ROOT):
         ui = entry.get("ui", {})
         if ui.get("requires") and ui["requires"] not in by_key:
             raise ValueError("unknown dependency: " + ui["requires"])
+        if entry.get("exclusive"):
+            other = by_key.get(entry["exclusive"])
+            if not other or other["kind"] != "magisk":
+                raise ValueError("unknown exclusive module: " + entry["exclusive"])
+            if other.get("exclusive") != entry["key"]:
+                raise ValueError("exclusive relation must be mutual: " + entry["key"])
     for kind, filename in (("magisk", "module.prop"), ("xposed", "AndroidManifest.xml")):
         actual = {p.parent.name for p in (root / "modules" / kind / "src").glob("*/" + filename)}
         declared = {e["key"] for e in entries if e["kind"] == kind}
@@ -127,6 +133,8 @@ def java_source(entries):
             group += ".source(%s, %s)" % (quote(entry["download"]["repo"]), quote(entry["update_asset"]))
         if ui.get("requires"):
             group += ".requires(%s, %s)" % (quote(by_key[ui["requires"]]["id"]), quote(ui["requires_msg"]))
+        if entry.get("exclusive"):
+            group += ".exclusive(%s)" % quote(by_key[entry["exclusive"]]["id"])
         for field, call in (("confirm", "confirm"), ("confirm_off", "confirmOff")):
             if ui.get(field):
                 group += ".%s(%s)" % (call, quote(ui[field]))

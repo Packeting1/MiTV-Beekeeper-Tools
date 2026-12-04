@@ -9,6 +9,9 @@ final class Group {
   final int kind;
   String modId, asset, confirm, confirmOff, requires, requiresMsg;
 
+  /** 互斥的另一个 Magisk 模块 id：勾选本项时自动取消对方。 */
+  String exclusive;
+
   /** Magisk 模块的配套 Xposed APK（资产名，包名即 pkgs[0]）：由应用随模块一起安装和卸载。 */
   String companion;
 
@@ -71,6 +74,12 @@ final class Group {
   Group requires(String modId, String lockedMsg) {
     this.requires = modId;
     this.requiresMsg = lockedMsg;
+    return this;
+  }
+
+  /** 与另一个 Magisk 模块互斥：勾选本项时自动取消对方。 */
+  Group exclusive(String modId) {
+    this.exclusive = modId;
     return this;
   }
 
