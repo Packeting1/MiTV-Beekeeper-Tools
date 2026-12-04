@@ -1,0 +1,6 @@
+id=beekeeper_cs_eotf
+name=FreeSync HDR Support
+version=2026.12.5
+versionCode=20261205
+author=酷安@pkkka
+description=Declares FreeSync HDR and local dimming support for AMD graphics cards. No effect on NVIDIA.
