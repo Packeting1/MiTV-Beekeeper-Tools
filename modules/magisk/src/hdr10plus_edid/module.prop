@@ -1,0 +1,6 @@
+id=beekeeper_hdr10plus_edid
+name=Support DP HDR10+
+version=2026.12.5
+versionCode=20261205
+author=酷安@pkkka
+description=Adds the HDR10+ vendor block to the DisplayPort EDIDs.
