@@ -12,9 +12,12 @@ patches below can add each of them independently:
   g = DP HLG          DP: add the HLG EOTF bit to the HDR Static Metadata block.
   c = cs_eotf         Files with an AMD VSDB: add the FreeSync 2 HDR EOTF / local
                       dimming capability bits (0x60 -> 0x6F, 0x24 -> 0x2F).
+  v = DP video modes  DP: add the HDMI-only 1080p24/25/30 and 4K24/25/30 VICs.
+  x = DP xvYCC        DP: add xvYCC601/709 to the Colorimetry block.
 
 States are numbered by a feature bitmask (files are s<mask>_<name>):
-  bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf.
+  bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf,
+  bit5 DP video modes, bit6 DP xvYCC.
 Each Magisk module moves files by toggling its own bit, see edid_lib.sh.
 
 The old LLDV module wrote LLDV+HDR10+ into the DP EDIDs.  That content is exactly s5
@@ -34,7 +37,10 @@ HDR10P_BLOCK = bytes.fromhex("e5018b849001")
 HDR10P_OUI = bytes.fromhex("8b8490")
 AMD_OUI = bytes.fromhex("1a0000")
 
-STATE_COUNT = 32  # bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf
+STATE_COUNT = (
+    128  # bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf, bit5 DP video modes, bit6 DP xvYCC
+)
+VIC_EXTRA = {"Standard": (32, 33, 34, 93, 94, 95, 97), "Enhanced": (32, 33, 34, 93, 94, 95, 97)}
 
 
 def fix_sum(blk):
@@ -169,6 +175,63 @@ def patch_hlg(d):
     return bytes(d)
 
 
+def video_block(d):
+    blk = d[128:256]
+    i = 4
+    while i < blk[2]:
+        ln = blk[i] & 31
+        if blk[i] >> 5 == 2:
+            return i, ln
+        i += 1 + ln
+    raise AssertionError("no video block")
+
+
+def vics_for(name):
+    if "DualMode" in name:
+        return ()
+    return VIC_EXTRA["Standard" if "_Standard_" in name else "Enhanced"]
+
+
+def patch_video_modes(d, vics):
+    blk = d[128:256]
+    i, ln = video_block(d)
+    have = {v & 0x7F for v in blk[i + 1 : i + 1 + ln]}
+    add = bytes(v for v in sorted(vics) if v not in have)
+    if not add:
+        return d
+    assert ln + len(add) <= 31
+    d = bytearray(d)
+    blk = d[128:256]
+    off = blk[2]
+    n = len(add)
+    assert not any(blk[127 - n : 127]), "not enough free space"
+    new = bytearray(blk[: i + 1 + ln]) + add + blk[i + 1 + ln : 127 - n] + b"\x00"
+    new[2] = off + n
+    new[i] = (new[i] & 0xE0) | (ln + n)
+    fix_sum(new)
+    d[128:256] = new
+    return bytes(d)
+
+
+def color_flags(d):
+    try:
+        b, i, _ = ext_block(d, 5)
+    except AssertionError:
+        return 0
+    return d[b * 128 + i + 2]
+
+
+def patch_colorimetry(d):
+    d = bytearray(d)
+    b, i, ln = ext_block(d, 5)
+    assert ln >= 3
+    d[b * 128 + i + 2] |= 0x03
+    blk = d[b * 128 : (b + 1) * 128]
+    fix_sum(blk)
+    d[b * 128 : (b + 1) * 128] = blk
+    return bytes(d)
+
+
 def find_amd(d):
     """The AMD VSDB (tag 3, OUI 00-00-1A) of the first CTA block, if present."""
     for b in cta_blocks(d):
@@ -201,6 +264,13 @@ def patch_cs_eotf(d):
     return bytes(d)
 
 
+def missing_vics(d, vics):
+    blk = d[128:256]
+    i, ln = video_block(d)
+    have = {v & 0x7F for v in blk[i + 1 : i + 1 + ln]}
+    return any(v not in have for v in vics)
+
+
 def supported(name, d):
     """The feature bits that make sense for this file."""
     is_dp = name.startswith("GPro_DP")
@@ -211,6 +281,10 @@ def supported(name, d):
             bits |= 4
         if hdr_eotf(d) & 0x08 == 0:
             bits |= 8
+        if missing_vics(d, vics_for(name)):
+            bits |= 32
+        if color_flags(d) & 0x03 != 0x03:
+            bits |= 64
     amd = find_amd(d)
     if amd and amd[2] >= 9 and cs_eotf(d, amd) & 0x0F != 0x0F:
         bits |= 16
@@ -229,6 +303,10 @@ def build_state(d, mask, name, sads):
         x = patch_hlg(x)
     if mask & 16:
         x = patch_cs_eotf(x)
+    if mask & 32:
+        x = patch_video_modes(x, vics_for(name))
+    if mask & 64:
+        x = patch_colorimetry(x)
     return x
 
 
