@@ -1,0 +1,6 @@
+id=beekeeper_hlg_edid
+name=Support DP HLG
+version=2026.12.5
+versionCode=20261205
+author=酷安@pkkka
+description=Adds HLG (Hybrid Log-Gamma) to the DisplayPort EDIDs.
