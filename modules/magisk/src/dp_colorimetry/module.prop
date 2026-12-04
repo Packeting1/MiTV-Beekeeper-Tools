@@ -1,0 +1,6 @@
+id=beekeeper_dp_colorimetry
+name=Support DP xvYCC
+version=2026.12.5
+versionCode=20261205
+author=酷安@pkkka
+description=Adds xvYCC601/709 to the DisplayPort Colorimetry block.
