@@ -1,0 +1,6 @@
+id=beekeeper_hdr_vivid_2022
+name=HDR Vivid 2022
+version=2026.12.5
+versionCode=20261205
+author=酷安@pkkka
+description=Adds the 2022 HDR Vivid VS-VDB (length 14) to HDMI EDIDs. Mutually exclusive with the 2025 version.
