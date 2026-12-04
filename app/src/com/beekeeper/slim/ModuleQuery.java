@@ -175,6 +175,8 @@ final class ModuleQuery extends Part {
         + "od -An -tx1 \"$HD\" 2>/dev/null | tr -d ' \\n' > \"$CD/hdmi_edid\"\n"
         + "grep -qi 1a0000030b30a0006f \"$CD/dp_edid\" \"$CD/hdmi_edid\" 2>/dev/null"
         + " && echo \"F:beekeeper_cs_eotf\"\n"
+        + "grep -qi 5d5e5f \"$CD/dp_edid\" && echo \"F:beekeeper_dp_video_modes\"\n"
+        + "grep -qi e305c300 \"$CD/dp_edid\" && echo \"F:beekeeper_dp_colorimetry\"\n"
         + "for z in $(pidof zygote64); do grep -q /system/lib64/libzygisk.so /proc/$z/maps"
         + " 2>/dev/null && echo \"F:magisk_zygisk\"; done\n"
         // 只有本模块会往这个路径 bind mount 补丁库

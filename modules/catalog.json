@@ -300,6 +300,34 @@
     }
   },
   {
+    "key": "dp_video_modes",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_DPVideoModes_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_dpvideomodes.zip",
+    "ui": {
+      "title": "DP 视频模式",
+      "desc": "使 DP 输入声明 1080p24/25/30、4K24/25/30 等 HDMI 已有的视频模式。"
+    }
+  },
+  {
+    "key": "dp_colorimetry",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_DPColorimetry_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_dpcolorimetry.zip",
+    "ui": {
+      "title": "DP xvYCC 色彩",
+      "desc": "使 DP 输入声明 xvYCC601/709 色彩空间。"
+    }
+  },
+  {
     "key": "install-unlock",
     "kind": "xposed",
     "asset": "apk_installunlock.apk",
