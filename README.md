@@ -68,12 +68,15 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | LDM Fix | 将局部调光参数恢复为 OS2 的数值，减轻 HDR / 杜比视界过曝 |
 | ADB Keeper | 保持 ADB 开关的开启状态 |
 | 4K UI Switch | 在「系统设置 > 通用设置」中显示「UI 显示模式」选项 |
-| Support HDR10+ | 上报 HDR10+ 能力（实际效果未验证） |
+| HDR10+ System Report | 向电视系统上报 HDR10+ 能力，供电视自身播放使用（实际效果未验证） |
 | Support IMAX | 在图像模式中显示「IMAX 模式」 |
 | Support AISR Level | 在「图像参数 > 清晰度」中显示超分辨率强度调节 |
 | Support Volume Balance | 在声音设置中显示「音量均衡」 |
 | Support LLDV | 声明支持低延迟杜比视界，使 Windows 能够识别杜比视界 |
 | Support DP Audio | 使 DP 输入声明与 HDMI 相同的音频格式，支持通过 DP 输出比特流 |
+| Support DP HDR10+ | 使 DP 输入声明 HDR10+ |
+| Support DP HLG | 使 DP 输入声明 HLG |
+| Support FreeSync HDR | 让 AMD 显卡把电视识别为支持 FreeSync HDR 直通色彩模式和局部调光 |
 | FreeSync Keep Mode | 开启 FreeSync 或杜比视界信号带有游戏标志时，不再自动切换到游戏图像模式 |
 | [Decorative Light](modules/xposed/src/decorative-light/README.md) | 自定义装饰灯颜色，支持通过 DDP / sACN（如 OpenRGB）网络控制灯光；可选刷入自定义 MCU 固件，让 24 颗灯珠独立控制 |
 

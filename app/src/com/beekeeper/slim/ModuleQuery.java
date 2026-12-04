@@ -165,11 +165,16 @@ final class ModuleQuery extends Part {
         + "[ \"$E\" ="
         + " 04d48a32abcb0fe7e8a25cac683c09b9f6dbd00dd81b8d0ab170b3d5534237fc ]"
         + " && echo \"F:beekeeper_dv_edid\"\n"
-        // DP 的 Enhanced EDID 已是带音频格式的版本（仅音频 / 音频+LLDV）
-        + "case $(sha256sum /vendor/tvconfig/bsp/common/EDID_BIN/GPro_DP_Enhanced_ver6.0.bin"
-        + " 2>/dev/null | cut -d' ' -f1) in"
-        + " 29adce40ed1a7a733d3f9799c55451b00903c5eb806ab2008d324dc94e389903|e48a381124833ee6173d83ca82b948edc3918a31795a250c09f9a395233f67fc)"
-        + " echo \"F:beekeeper_dp_audio\";; esac\n"
+        // DP 的 Enhanced EDID 在装模块后会被写入 HDMI 的音频描述符 / HDR10+ / HLG / cs_eotf
+        + "DP=/vendor/tvconfig/bsp/common/EDID_BIN/GPro_DP_Enhanced_ver6.0.bin\n"
+        + "od -An -tx1 \"$DP\" 2>/dev/null | tr -d ' \\n' > \"$CD/dp_edid\"\n"
+        + "grep -qi 0f7f073d07c0 \"$CD/dp_edid\" && echo \"F:beekeeper_dp_audio\"\n"
+        + "grep -qi e5018b8490 \"$CD/dp_edid\" && echo \"F:beekeeper_hdr10plus_edid\"\n"
+        + "grep -qi 0d018b7302 \"$CD/dp_edid\" && echo \"F:beekeeper_hlg_edid\"\n"
+        + "HD=/vendor/tvconfig/bsp/common/EDID_BIN/GPro_HDMI1_FreeSync_ver6.0.bin\n"
+        + "od -An -tx1 \"$HD\" 2>/dev/null | tr -d ' \\n' > \"$CD/hdmi_edid\"\n"
+        + "grep -qi 1a0000030b30a0006f \"$CD/dp_edid\" \"$CD/hdmi_edid\" 2>/dev/null"
+        + " && echo \"F:beekeeper_cs_eotf\"\n"
         + "for z in $(pidof zygote64); do grep -q /system/lib64/libzygisk.so /proc/$z/maps"
         + " 2>/dev/null && echo \"F:magisk_zygisk\"; done\n"
         // 只有本模块会往这个路径 bind mount 补丁库

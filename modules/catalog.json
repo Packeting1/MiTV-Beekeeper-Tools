@@ -195,8 +195,8 @@
     "report_flag": true,
     "asset": "mod_hdr10plus.zip",
     "ui": {
-      "title": "HDR10+ 支持",
-      "desc": "上报 HDR10+ 能力，实际效果未验证。"
+      "title": "HDR10+ System Report",
+      "desc": "向电视系统上报 HDR10+ 能力，供电视自身播放使用；实际效果未验证。"
     }
   },
   {
@@ -254,6 +254,49 @@
     "ui": {
       "title": "DP 音频格式支持",
       "desc": "使 DP 输入声明与 HDMI 相同的音频格式，支持通过 DP 输出比特流。"
+    }
+  },
+  {
+    "key": "hdr10plus_edid",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_HDR10PlusEDID_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_hdr10plusedid.zip",
+    "ui": {
+      "title": "DP HDR10+ 支持",
+      "desc": "使 DP 输入声明 HDR10+。"
+    }
+  },
+  {
+    "key": "hlg_edid",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_HLG_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_hlgedid.zip",
+    "ui": {
+      "title": "DP HLG 支持",
+      "desc": "使 DP 输入声明 HLG。"
+    }
+  },
+  {
+    "key": "cs_eotf",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_CsEotf_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_cseotf.zip",
+    "ui": {
+      "title": "FreeSync HDR 支持",
+      "desc": "使 AMD 显卡识别 FreeSync HDR 直通色彩模式和局部调光。",
+      "warn": "Nvidia 显卡无效，仅建议 AMD 显卡用户尝试；若 HDR 颜色或亮度异常，卸载模块即可恢复。"
     }
   },
   {
