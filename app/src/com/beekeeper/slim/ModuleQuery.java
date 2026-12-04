@@ -180,6 +180,8 @@ final class ModuleQuery extends Part {
         + "HE=/vendor/tvconfig/bsp/common/EDID_BIN/GPro_HDMI1_Enhanced_ver6.0.bin\n"
         + "od -An -tx1 \"$HE\" 2>/dev/null | tr -d ' \\n' > \"$CD/hdmi_enh_edid\"\n"
         + "grep -qi 1a0000030b30a0 \"$CD/hdmi_enh_edid\" && echo \"F:beekeeper_freesync_edid\"\n"
+        + "grep -qi ee01037504 \"$CD/hdmi_enh_edid\" && echo \"F:beekeeper_hdr_vivid_2022\"\n"
+        + "grep -qi fb01037504 \"$CD/hdmi_enh_edid\" && echo \"F:beekeeper_hdr_vivid_2025\"\n"
         + "for z in $(pidof zygote64); do grep -q /system/lib64/libzygisk.so /proc/$z/maps"
         + " 2>/dev/null && echo \"F:magisk_zygisk\"; done\n"
         // 只有本模块会往这个路径 bind mount 补丁库

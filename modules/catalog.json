@@ -343,6 +343,36 @@
     }
   },
   {
+    "key": "hdr_vivid_2022",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_HDRVivid2022_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_hdrvivid2022.zip",
+    "ui": {
+      "title": "HDR Vivid 2022",
+      "desc": "在 HDMI EDID 中声明 HDR Vivid 动态元数据（2022 版，Length 14）。与 2025 版互斥。",
+      "warn": "与 2025 版只能启用一个；电视是否支持需实测。"
+    }
+  },
+  {
+    "key": "hdr_vivid_2025",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_HDRVivid2025_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_hdrvivid2025.zip",
+    "ui": {
+      "title": "HDR Vivid 2025",
+      "desc": "在 HDMI EDID 中声明 HDR Vivid 动态元数据（2025 版，Length 27）。与 2022 版互斥。",
+      "warn": "与 2022 版只能启用一个；电视是否支持需实测。"
+    }
+  },
+  {
     "key": "install-unlock",
     "kind": "xposed",
     "asset": "apk_installunlock.apk",
