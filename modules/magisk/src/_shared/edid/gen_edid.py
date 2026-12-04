@@ -14,10 +14,12 @@ patches below can add each of them independently:
                       dimming capability bits (0x60 -> 0x6F, 0x24 -> 0x2F).
   v = DP video modes  DP: add the HDMI-only 1080p24/25/30 and 4K24/25/30 VICs.
   x = DP xvYCC        DP: add xvYCC601/709 to the Colorimetry block.
+  f = FreeSync/VRR    HDMI non-FreeSync: add the AMD VSDB + HDMI Forum VRR.
+                      DP Standard: add an AMD VSDB (48-120 Hz).
 
 States are numbered by a feature bitmask (files are s<mask>_<name>):
   bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf,
-  bit5 DP video modes, bit6 DP xvYCC.
+  bit5 DP video modes, bit6 DP xvYCC, bit7 FreeSync/VRR.
 Each Magisk module moves files by toggling its own bit, see edid_lib.sh.
 
 The old LLDV module wrote LLDV+HDR10+ into the DP EDIDs.  That content is exactly s5
@@ -37,10 +39,10 @@ HDR10P_BLOCK = bytes.fromhex("e5018b849001")
 HDR10P_OUI = bytes.fromhex("8b8490")
 AMD_OUI = bytes.fromhex("1a0000")
 
-STATE_COUNT = (
-    128  # bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf, bit5 DP video modes, bit6 DP xvYCC
-)
+STATE_COUNT = 256  # 8 feature bits, see edid_lib.sh
 VIC_EXTRA = {"Standard": (32, 33, 34, 93, 94, 95, 97), "Enhanced": (32, 33, 34, 93, 94, 95, 97)}
+HF_OUI = bytes.fromhex("d85dc4")
+AMD_DP_STANDARD_BLOCK = bytes.fromhex("6f1a0000030b307800608b0473047800")
 
 
 def fix_sum(blk):
@@ -53,10 +55,10 @@ def cta_blocks(d):
             yield b
 
 
-def insert_block(d, add):
-    """Insert `add` before the DTDs of the first CTA block; padding absorbs the growth."""
+def insert_in_block(d, bi, add):
+    """Insert `add` before the DTDs of CTA block `bi`; padding absorbs the growth."""
     d = bytearray(d)
-    blk = d[128:256]
+    blk = d[bi * 128 : (bi + 1) * 128]
     assert blk[0] == 0x02
     off = blk[2]
     n = len(add)
@@ -65,8 +67,26 @@ def insert_block(d, add):
     new[2] = off + n
     fix_sum(new)
     assert len(new) == 128 and sum(new) % 256 == 0
-    d[128:256] = new
+    d[bi * 128 : (bi + 1) * 128] = new
     return bytes(d)
+
+
+def insert_at(d, bi, pos, add):
+    """Insert `add` at an arbitrary position inside CTA block `bi`."""
+    d = bytearray(d)
+    blk = d[bi * 128 : (bi + 1) * 128]
+    off = blk[2]
+    n = len(add)
+    assert not any(blk[127 - n : 127]), "not enough free space"
+    new = bytearray(blk[:pos]) + add + blk[pos : 127 - n] + b"\x00"
+    new[2] = off + n
+    fix_sum(new)
+    d[bi * 128 : (bi + 1) * 128] = new
+    return bytes(d)
+
+
+def insert_block(d, add):
+    return insert_in_block(d, 1, add)
 
 
 def patch_lldv_hdmi(d):
@@ -271,9 +291,65 @@ def missing_vics(d, vics):
     return any(v not in have for v in vics)
 
 
+def find_hf_vsdb(d):
+    for b in cta_blocks(d):
+        blk = d[b * 128 : (b + 1) * 128]
+        i = 4
+        while i < blk[2]:
+            ln = blk[i] & 31
+            if blk[i] >> 5 == 3 and bytes(blk[i + 1 : i + 4]) == HF_OUI:
+                return b, i, ln
+            i += 1 + ln
+    return None
+
+
+def patch_hf_vrr(d, vmin, vmax):
+    b, i, ln = find_hf_vsdb(d)
+    assert b == 1
+    if ln >= 10:
+        d = bytearray(d)
+        blk = d[b * 128 : (b + 1) * 128]
+        blk[i + 9] = vmin
+        blk[i + 10] = vmax
+        fix_sum(blk)
+        d[b * 128 : (b + 1) * 128] = blk
+        return bytes(d)
+    d = bytearray(insert_at(d, b, i + 1 + ln, bytes([vmin, vmax])))
+    blk = d[b * 128 : (b + 1) * 128]
+    blk[i] = (blk[i] & 0xE0) | (ln + 2)
+    fix_sum(blk)
+    d[b * 128 : (b + 1) * 128] = blk
+    return bytes(d)
+
+
+def freesync_source(name):
+    if "_DualMode_" in name:
+        return name.replace("_DualMode_", "_DualMode_FreeSync_", 1)
+    if "_Enhanced_" in name:
+        return name.replace("_Enhanced_", "_FreeSync_", 1)
+    return None
+
+
+def patch_freesync(d, name, amd_blocks):
+    if find_amd(d):
+        return d
+    if name == "GPro_DP_Standard_ver6.0.bin":
+        return insert_in_block(d, 1, AMD_DP_STANDARD_BLOCK)
+    src = freesync_source(name)
+    assert src in amd_blocks, src
+    d = insert_in_block(d, 2, amd_blocks[src])
+    vmin, vmax = (0x70, 0x40) if "DualMode" in name else (0x30, 0xA0)
+    return patch_hf_vrr(d, vmin, vmax)
+
+
 def supported(name, d):
     """The feature bits that make sense for this file."""
     is_dp = name.startswith("GPro_DP")
+    amd = find_amd(d)
+    free = amd is None and (
+        name == "GPro_DP_Standard_ver6.0.bin"
+        or (name.startswith("GPro_HDMI") and "Standard" not in name and "FreeSync" not in name)
+    )
     bits = 1  # LLDV is available for every HDMI/DP file
     if is_dp:
         bits |= 2  # audio can always be copied to DP
@@ -285,13 +361,16 @@ def supported(name, d):
             bits |= 32
         if color_flags(d) & 0x03 != 0x03:
             bits |= 64
-    amd = find_amd(d)
     if amd and amd[2] >= 9 and cs_eotf(d, amd) & 0x0F != 0x0F:
         bits |= 16
+    elif free:
+        bits |= 16
+    if free:
+        bits |= 128
     return bits
 
 
-def build_state(d, mask, name, sads):
+def build_state(d, mask, name, sads, amd_blocks):
     x = d
     if mask & 1:
         x = patch_lldv_dp(x) if name.startswith("GPro_DP") else patch_lldv_hdmi(x)
@@ -301,12 +380,14 @@ def build_state(d, mask, name, sads):
         x = patch_hdr10plus(x)
     if mask & 8:
         x = patch_hlg(x)
-    if mask & 16:
-        x = patch_cs_eotf(x)
     if mask & 32:
         x = patch_video_modes(x, vics_for(name))
     if mask & 64:
         x = patch_colorimetry(x)
+    if mask & 128:
+        x = patch_freesync(x, name, amd_blocks)
+    if mask & 16:
+        x = patch_cs_eotf(x)
     return x
 
 
@@ -322,6 +403,13 @@ def main():
     }
     assert len(hdmi_sads) == 1
     sads = hdmi_sads.pop()
+    amd_blocks = {}
+    for f in files:
+        d0 = open(os.path.join(src, f), "rb").read()
+        hit = find_amd(d0)
+        if hit:
+            b, i, ln = hit
+            amd_blocks[f] = d0[b * 128 + i : b * 128 + i + 1 + ln]
     stale = {"o", "n", "a", "b"} | {"s%d" % i for i in range(STATE_COUNT)}
     for old in os.listdir(OUT):
         if old.endswith(".bin") and old.split("_", 1)[0] in stale:
@@ -329,12 +417,15 @@ def main():
     rows = []
     for f in files:
         d = open(os.path.join(src, f), "rb").read()
+        amd = find_amd(d)
         valid = supported(f, d)
         states = {}
         for mask in range(STATE_COUNT):
             if mask & ~valid:
                 continue
-            states[mask] = build_state(d, mask, f, sads)
+            if (mask & 16) and amd is None and not (mask & 128):
+                continue
+            states[mask] = build_state(d, mask, f, sads, amd_blocks)
             assert len(states[mask]) == len(d)
             for blk in range(len(states[mask]) // 128):
                 assert sum(states[mask][blk * 128 : (blk + 1) * 128]) % 256 == 0, (f, mask, blk)

@@ -1,11 +1,11 @@
 #!/system/bin/sh
-# EDID 类模块（LLDV、DP Audio、DP HDR10+、DP HLG、FreeSync HDR、DP 视频模式、DP xvYCC）共用。
-# 各模块在 edid_cfg.sh 里设置 DATA_DIR 和 BIT（功能位）。
+# EDID 类模块（LLDV、DP Audio、DP HDR10+、DP HLG、FreeSync HDR、DP 视频模式、DP xvYCC、
+# FreeSync/VRR）共用。各模块在 edid_cfg.sh 里设置 DATA_DIR 和 BIT（功能位）。
 # EDID_TARGET / EDID_DATA_DIR / EDID_MODDIR 可被覆盖，用于离线测试。
 #
-# edid/list：每行 "name <状态数 个 sha256>"，按功能位掩码编号（第 n 列 = 掩码 n-1）：
+# edid/list：每行 "name <256 个 sha256>"，按功能位掩码编号（第 n 列 = 掩码 n-1）：
 #   bit0 LLDV、bit1 DP Audio、bit2 DP HDR10+、bit3 DP HLG、bit4 cs_eotf、
-#   bit5 DP 视频模式、bit6 DP xvYCC。
+#   bit5 DP 视频模式、bit6 DP xvYCC、bit7 FreeSync/VRR。
 # "-" 表示该文件不支持这个组合。各状态内容在 edid/s<掩码>_<name>。
 MODDIR=${EDID_MODDIR:-${0%/*}}
 . "$MODDIR/edid_cfg.sh"
