@@ -15,10 +15,15 @@ on_install() {
     abort "! 不支持此设备"
   fi
   mkdir -p "$MODPATH/edid" || abort "! 创建目录失败"
-  cp -af "$TMPDIR/edid_lib.sh" "$TMPDIR/edid_cfg.sh" "$MODPATH/" || abort "! 复制文件失败"
-  for f in "$TMPDIR"/?_GPro_* "$TMPDIR/list"; do
+  for f in "$TMPDIR/edid_lib.sh" "$TMPDIR/edid_cfg.sh" "$TMPDIR/common/edid_lib.sh" "$TMPDIR/common/edid_cfg.sh"; do
+    [ -f "$f" ] && cp -af "$f" "$MODPATH/"
+  done
+  [ -f "$MODPATH/edid_lib.sh" ] && [ -f "$MODPATH/edid_cfg.sh" ] || abort "! 复制文件失败"
+  for f in "$TMPDIR"/s*_GPro_* "$TMPDIR"/common/s*_GPro_* "$TMPDIR/list" "$TMPDIR"/common/list; do
+    [ -f "$f" ] || continue
     cp -af "$f" "$MODPATH/edid/" || abort "! 复制文件失败"
   done
+  [ -f "$MODPATH/edid/list" ] || abort "! 复制文件失败"
   EDID_MODDIR="$MODPATH"
   . "$MODPATH/edid_lib.sh"
   edid_apply

@@ -1,11 +1,25 @@
-"""Build patched copies of the TV's GPro EDID files (Windows Dolby Vision, DP audio formats).
+"""Build patched copies of the TV's GPro EDID files.
 
-HDMI: Windows only enables DV when the Dolby VSVDB advertises the low-latency (LLDV) HDMI
-interface: payload byte 2 bit 0 (9e->9f, 9a->9b). Nothing else changes.
-DP: the stock DP EDID has no Dolby / HDR10+ block at all, so both are inserted before the DTDs.
+HDMI stock EDIDs already advertise HDR10, HLG and HDR10+; HDMI patches are the LLDV bit
+and, on the FreeSync variants, the cs_eotf capability bits.
 
-States per file (list columns): o = stock, n = LLDV, a = DP audio (HDMI's audio descriptors, DP files only),
-b = both. The two Magisk modules move files between these states, see edid_lib.sh.
+DP stock EDIDs have no Dolby or HDR10+ block and only advertise HDR10 (no HLG), so the
+patches below can add each of them independently:
+
+  l = LLDV            HDMI: set the Dolby VSVDB LLDV bit.  DP: insert the Dolby VSVDB.
+  a = DP audio        DP: copy the audio descriptors of the HDMI 2.1 ports.
+  p = DP HDR10+       DP: insert the HDR10+ VSVDB used by the HDMI EDIDs.
+  g = DP HLG          DP: add the HLG EOTF bit to the HDR Static Metadata block.
+  c = cs_eotf         Files with an AMD VSDB: add the FreeSync 2 HDR EOTF / local
+                      dimming capability bits (0x60 -> 0x6F, 0x24 -> 0x2F).
+
+States are numbered by a feature bitmask (files are s<mask>_<name>):
+  bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf.
+Each Magisk module moves files by toggling its own bit, see edid_lib.sh.
+
+The old LLDV module wrote LLDV+HDR10+ into the DP EDIDs.  That content is exactly s5
+(s7 with DP audio), so installing the split modules over the old one is recognized as
+"already applied" and needs no migration.
 """
 
 import hashlib
@@ -17,6 +31,10 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 DV_HDR = bytes([0xEB, 0x01, 0x46, 0xD0, 0x00])
 DV_BLOCK = bytes.fromhex("eb0146d0004d0a9f5898aa5c")
 HDR10P_BLOCK = bytes.fromhex("e5018b849001")
+HDR10P_OUI = bytes.fromhex("8b8490")
+AMD_OUI = bytes.fromhex("1a0000")
+
+STATE_COUNT = 32  # bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf
 
 
 def fix_sum(blk):
@@ -29,7 +47,23 @@ def cta_blocks(d):
             yield b
 
 
-def patch_hdmi(d):
+def insert_block(d, add):
+    """Insert `add` before the DTDs of the first CTA block; padding absorbs the growth."""
+    d = bytearray(d)
+    blk = d[128:256]
+    assert blk[0] == 0x02
+    off = blk[2]
+    n = len(add)
+    assert not any(blk[127 - n : 127]), "not enough free space"
+    new = bytearray(blk[:off]) + add + blk[off : 127 - n] + b"\x00"
+    new[2] = off + n
+    fix_sum(new)
+    assert len(new) == 128 and sum(new) % 256 == 0
+    d[128:256] = new
+    return bytes(d)
+
+
+def patch_lldv_hdmi(d):
     d = bytearray(d)
     hits = 0
     for b in cta_blocks(d):
@@ -50,27 +84,8 @@ def patch_hdmi(d):
     return bytes(d)
 
 
-def patch_dp(d):
-    d = bytearray(d)
-    b = 1
-    blk = d[b * 128 : (b + 1) * 128]
-    assert blk[0] == 0x02
-    off = blk[2]
-    add = DV_BLOCK + HDR10P_BLOCK
-    n = len(add)
-    # no existing Dolby block, and the region we push out must be padding
-    i = 4
-    while i < off:
-        ln = blk[i] & 31
-        assert bytes(blk[i : i + 5]) != DV_HDR
-        i += 1 + ln
-    assert not any(blk[127 - n : 127]), "not enough free space"
-    new = bytearray(blk[:off]) + add + blk[off : 127 - n] + b"\x00"
-    new[2] = off + n
-    fix_sum(new)
-    assert len(new) == 128 and sum(new) % 256 == 0
-    d[b * 128 : (b + 1) * 128] = new
-    return bytes(d)
+def patch_lldv_dp(d):
+    return insert_block(d, DV_BLOCK)
 
 
 def sad_block(d):
@@ -110,32 +125,143 @@ def patch_audio(d, sads):
     return bytes(d)
 
 
+def patch_hdr10plus(d):
+    return insert_block(d, HDR10P_BLOCK)
+
+
+def has_hdr10plus(d):
+    for b in cta_blocks(d):
+        blk = d[b * 128 : (b + 1) * 128]
+        i = 4
+        while i < blk[2]:
+            ln = blk[i] & 31
+            if blk[i] >> 5 == 7 and bytes(blk[i + 1 : i + 4]) == HDR10P_OUI:
+                return True
+            i += 1 + ln
+    return False
+
+
+def ext_block(d, ext_tag):
+    for b in cta_blocks(d):
+        blk = d[b * 128 : (b + 1) * 128]
+        i = 4
+        while i < blk[2]:
+            ln = blk[i] & 31
+            if blk[i] >> 5 == 7 and i + 1 < blk[2] and blk[i + 1] == ext_tag:
+                return b, i, ln
+            i += 1 + ln
+    raise AssertionError("no extended tag %d block" % ext_tag)
+
+
+def hdr_eotf(d):
+    b, i, _ = ext_block(d, 6)
+    return d[b * 128 + i + 2]
+
+
+def patch_hlg(d):
+    d = bytearray(d)
+    b, i, _ = ext_block(d, 6)
+    assert d[b * 128 + i + 2] & 0x08 == 0, "HLG is already advertised"
+    d[b * 128 + i + 2] |= 0x08
+    blk = d[b * 128 : (b + 1) * 128]
+    fix_sum(blk)
+    d[b * 128 : (b + 1) * 128] = blk
+    return bytes(d)
+
+
+def find_amd(d):
+    """The AMD VSDB (tag 3, OUI 00-00-1A) of the first CTA block, if present."""
+    for b in cta_blocks(d):
+        blk = d[b * 128 : (b + 1) * 128]
+        i = 4
+        while i < blk[2]:
+            ln = blk[i] & 31
+            if blk[i] >> 5 == 3 and bytes(blk[i + 1 : i + 4]) == AMD_OUI:
+                return b, i, ln
+            i += 1 + ln
+    return None
+
+
+def cs_eotf(d, hit):
+    b, i, _ = hit
+    return d[b * 128 + i + 9]
+
+
+def patch_cs_eotf(d):
+    """OR the FreeSync 2 HDR EOTF / local-dimming bits into the AMD VSDB."""
+    d = bytearray(d)
+    hit = find_amd(d)
+    assert hit
+    b, i, ln = hit
+    assert ln >= 9, ln
+    blk = d[b * 128 : (b + 1) * 128]
+    blk[i + 9] |= 0x0F
+    fix_sum(blk)
+    d[b * 128 : (b + 1) * 128] = blk
+    return bytes(d)
+
+
+def supported(name, d):
+    """The feature bits that make sense for this file."""
+    is_dp = name.startswith("GPro_DP")
+    bits = 1  # LLDV is available for every HDMI/DP file
+    if is_dp:
+        bits |= 2  # audio can always be copied to DP
+        if not has_hdr10plus(d):
+            bits |= 4
+        if hdr_eotf(d) & 0x08 == 0:
+            bits |= 8
+    amd = find_amd(d)
+    if amd and amd[2] >= 9 and cs_eotf(d, amd) & 0x0F != 0x0F:
+        bits |= 16
+    return bits
+
+
+def build_state(d, mask, name, sads):
+    x = d
+    if mask & 1:
+        x = patch_lldv_dp(x) if name.startswith("GPro_DP") else patch_lldv_hdmi(x)
+    if mask & 2:
+        x = patch_audio(x, sads)
+    if mask & 4:
+        x = patch_hdr10plus(x)
+    if mask & 8:
+        x = patch_hlg(x)
+    if mask & 16:
+        x = patch_cs_eotf(x)
+    return x
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: gen_edid.py <directory with the TV's stock GPro_HDMI*/GPro_DP* EDID files>")
-    SRC = sys.argv[1]
-    files = sorted(f for f in os.listdir(SRC) if f.startswith(("GPro_HDMI", "GPro_DP")))
+    src = sys.argv[1]
+    files = sorted(f for f in os.listdir(src) if f.startswith(("GPro_HDMI", "GPro_DP")))
     # DP gets the audio capabilities of the HDMI 2.1 ports (ver6.0, identical in all their files);
     # HDMI 3/4 are HDMI 2.0 ports with stereo LPCM only
     hdmi_sads = {
-        sad_block(open(os.path.join(SRC, f), "rb").read()) for f in files if f.startswith(("GPro_HDMI1", "GPro_HDMI2"))
+        sad_block(open(os.path.join(src, f), "rb").read()) for f in files if f.startswith(("GPro_HDMI1", "GPro_HDMI2"))
     }
     assert len(hdmi_sads) == 1
     sads = hdmi_sads.pop()
+    stale = {"o", "n", "a", "b"} | {"s%d" % i for i in range(STATE_COUNT)}
+    for old in os.listdir(OUT):
+        if old.endswith(".bin") and old.split("_", 1)[0] in stale:
+            os.remove(os.path.join(OUT, old))
     rows = []
     for f in files:
-        d = open(os.path.join(SRC, f), "rb").read()
-        dp = f.startswith("GPro_DP")
-        states = {"o": d, "n": patch_dp(d) if dp else patch_hdmi(d)}
-        if dp:
-            states["a"] = patch_audio(d, sads)
-            states["b"] = patch_audio(states["n"], sads)
-        for k, v in states.items():
-            assert len(v) == len(d)
-            for blk in range(len(v) // 128):
-                assert sum(v[blk * 128 : (blk + 1) * 128]) % 256 == 0, (f, k, blk)
-            open(os.path.join(OUT, "%s_%s" % (k, f)), "wb").write(v)
-        rows.append([f] + [hashlib.sha256(states[k]).hexdigest() if k in states else "-" for k in "onab"])
+        d = open(os.path.join(src, f), "rb").read()
+        valid = supported(f, d)
+        states = {}
+        for mask in range(STATE_COUNT):
+            if mask & ~valid:
+                continue
+            states[mask] = build_state(d, mask, f, sads)
+            assert len(states[mask]) == len(d)
+            for blk in range(len(states[mask]) // 128):
+                assert sum(states[mask][blk * 128 : (blk + 1) * 128]) % 256 == 0, (f, mask, blk)
+            open(os.path.join(OUT, "s%d_%s" % (mask, f)), "wb").write(states[mask])
+        rows.append([f] + [hashlib.sha256(states[m]).hexdigest() if m in states else "-" for m in range(STATE_COUNT)])
     with open(os.path.join(OUT, "list"), "w", newline="\n") as fh:
         for r in rows:
             fh.write(" ".join(r) + "\n")
