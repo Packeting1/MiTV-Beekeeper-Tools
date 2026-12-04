@@ -328,6 +328,21 @@
     }
   },
   {
+    "key": "freesync_edid",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_FreeSyncEDID_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_freesyncedid.zip",
+    "ui": {
+      "title": "FreeSync/VRR 声明",
+      "desc": "给非 FreeSync 的 HDMI EDID 补上 FreeSync 和 HDMI Forum VRR，给 DP Standard 补上 AMD VSDB。",
+      "warn": "电视端 FreeSync 未开启时可能出现黑屏或异常，仅建议测试。"
+    }
+  },
+  {
     "key": "install-unlock",
     "kind": "xposed",
     "asset": "apk_installunlock.apk",
