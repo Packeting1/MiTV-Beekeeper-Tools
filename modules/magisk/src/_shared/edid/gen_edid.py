@@ -16,10 +16,13 @@ patches below can add each of them independently:
   x = DP xvYCC        DP: add xvYCC601/709 to the Colorimetry block.
   f = FreeSync/VRR    HDMI non-FreeSync: add the AMD VSDB + HDMI Forum VRR.
                       DP Standard: add an AMD VSDB (48-120 Hz).
+  v22 = HDR Vivid 2022  HDMI: insert the 2022 VS-VDB (length 14).
+  v25 = HDR Vivid 2025  HDMI: insert the 2025 VS-VDB (length 27).
 
 States are numbered by a feature bitmask (files are s<mask>_<name>):
   bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf,
-  bit5 DP video modes, bit6 DP xvYCC, bit7 FreeSync/VRR.
+  bit5 DP video modes, bit6 DP xvYCC, bit7 FreeSync/VRR,
+  bit8 HDR Vivid 2022, bit9 HDR Vivid 2025 (8 and 9 are mutually exclusive).
 Each Magisk module moves files by toggling its own bit, see edid_lib.sh.
 
 The old LLDV module wrote LLDV+HDR10+ into the DP EDIDs.  That content is exactly s5
@@ -39,10 +42,13 @@ HDR10P_BLOCK = bytes.fromhex("e5018b849001")
 HDR10P_OUI = bytes.fromhex("8b8490")
 AMD_OUI = bytes.fromhex("1a0000")
 
-STATE_COUNT = 256  # 8 feature bits, see edid_lib.sh
+STATE_COUNT = 1024  # 10 feature bits, see edid_lib.sh
 VIC_EXTRA = {"Standard": (32, 33, 34, 93, 94, 95, 97), "Enhanced": (32, 33, 34, 93, 94, 95, 97)}
 HF_OUI = bytes.fromhex("d85dc4")
 AMD_DP_STANDARD_BLOCK = bytes.fromhex("6f1a0000030b307800608b0473047800")
+VIVID_OUI = bytes.fromhex("037504")
+VIVID_2022 = bytes.fromhex("ee0103750401010024f4000100c000")
+VIVID_2025 = bytes.fromhex("fb0103750401010024f4000100c000" + "00" * 13)
 
 
 def fix_sum(blk):
@@ -342,6 +348,24 @@ def patch_freesync(d, name, amd_blocks):
     return patch_hf_vrr(d, vmin, vmax)
 
 
+def has_vivid(d):
+    for b in cta_blocks(d):
+        blk = d[b * 128 : (b + 1) * 128]
+        i = 4
+        while i < blk[2]:
+            ln = blk[i] & 31
+            if blk[i] >> 5 == 7 and bytes(blk[i + 1 : i + 4]) == VIVID_OUI:
+                return True
+            i += 1 + ln
+    return False
+
+
+def patch_hdr_vivid(d, block):
+    if has_vivid(d):
+        return d
+    return insert_in_block(d, 2, block)
+
+
 def supported(name, d):
     """The feature bits that make sense for this file."""
     is_dp = name.startswith("GPro_DP")
@@ -367,6 +391,8 @@ def supported(name, d):
         bits |= 16
     if free:
         bits |= 128
+    if name.startswith("GPro_HDMI") and "Standard" not in name and not has_vivid(d):
+        bits |= 256 | 512
     return bits
 
 
@@ -388,6 +414,10 @@ def build_state(d, mask, name, sads, amd_blocks):
         x = patch_freesync(x, name, amd_blocks)
     if mask & 16:
         x = patch_cs_eotf(x)
+    if mask & 256:
+        x = patch_hdr_vivid(x, VIVID_2022)
+    elif mask & 512:
+        x = patch_hdr_vivid(x, VIVID_2025)
     return x
 
 
@@ -422,6 +452,8 @@ def main():
         states = {}
         for mask in range(STATE_COUNT):
             if mask & ~valid:
+                continue
+            if (mask & 256) and (mask & 512):
                 continue
             if (mask & 16) and amd is None and not (mask & 128):
                 continue

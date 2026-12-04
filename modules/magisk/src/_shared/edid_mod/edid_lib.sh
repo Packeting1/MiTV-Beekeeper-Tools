@@ -1,15 +1,17 @@
 #!/system/bin/sh
 # EDID 类模块（LLDV、DP Audio、DP HDR10+、DP HLG、FreeSync HDR、DP 视频模式、DP xvYCC、
-# FreeSync/VRR）共用。各模块在 edid_cfg.sh 里设置 DATA_DIR 和 BIT（功能位）。
-# EDID_TARGET / EDID_DATA_DIR / EDID_MODDIR 可被覆盖，用于离线测试。
+# FreeSync/VRR、HDR Vivid）共用。各模块在 edid_cfg.sh 里设置 DATA_DIR、BIT，互斥模块再设置
+# OTHER_BIT。EDID_TARGET / EDID_DATA_DIR / EDID_MODDIR 可被覆盖，用于离线测试。
 #
-# edid/list：每行 "name <256 个 sha256>"，按功能位掩码编号（第 n 列 = 掩码 n-1）：
+# edid/list：每行 "name <1024 个 sha256>"，按功能位掩码编号（第 n 列 = 掩码 n-1）：
 #   bit0 LLDV、bit1 DP Audio、bit2 DP HDR10+、bit3 DP HLG、bit4 cs_eotf、
-#   bit5 DP 视频模式、bit6 DP xvYCC、bit7 FreeSync/VRR。
+#   bit5 DP 视频模式、bit6 DP xvYCC、bit7 FreeSync/VRR、
+#   bit8 HDR Vivid 2022、bit9 HDR Vivid 2025（8/9 互斥）。
 # "-" 表示该文件不支持这个组合。各状态内容在 edid/s<掩码>_<name>。
 MODDIR=${EDID_MODDIR:-${0%/*}}
 . "$MODDIR/edid_cfg.sh"
 BIT=${BIT:?}
+OTHER_BIT=${OTHER_BIT:-0}
 TARGET_DIR=${EDID_TARGET:-/vendor/tvconfig/bsp/common/EDID_BIN}
 MNT=/vendor/tvconfig
 LOG=$DATA_DIR/edid.log
@@ -67,6 +69,7 @@ transition() {
   case $2 in
     apply)
       [ $((_tr_mask & BIT)) -eq 0 ] || return 1
+      [ $((_tr_mask & OTHER_BIT)) -eq 0 ] || return 1
       _tr_mask=$((_tr_mask | BIT))
       ;;
     restore)
