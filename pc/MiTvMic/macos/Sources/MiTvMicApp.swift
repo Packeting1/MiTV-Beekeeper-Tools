@@ -173,6 +173,16 @@ struct ReceiverView: View {
                     Text(receiver.blackHoleAvailable ? "虚拟麦克风可用" : "未检测到虚拟麦克风")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                    if !receiver.blackHoleAvailable {
+                        HStack(spacing: 4) {
+                            Text("安装：")
+                            Text("brew install blackhole-2ch")
+                                .font(.system(.caption, design: .monospaced))
+                                .textSelection(.enabled)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 if receiver.blackHoleAvailable {

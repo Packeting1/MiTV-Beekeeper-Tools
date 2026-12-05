@@ -29,7 +29,7 @@ struct BlackHoleDevice {
                 return BlackHoleDevice(id: id)
             }
         }
-        throw MicError.audio("找不到 \(name)。请确认驱动已安装并出现在「系统设置 → 声音」中")
+        throw MicError.audio("找不到 \(name)。请确认驱动已安装并出现在「系统设置 → 声音」中，或执行 brew install blackhole-2ch 安装")
     }
 
     func setDefaultInput() throws {
