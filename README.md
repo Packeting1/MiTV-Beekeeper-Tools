@@ -65,25 +65,25 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | 模块 | 作用 |
 | :-- | :-- |
 | HGIG Fix | 补全缺失的 HGIG 支持标志，修复 HDR 色调映射菜单错位 |
-| LDM Fix | 将局部调光参数恢复为 OS2 的数值，减轻 HDR / 杜比视界过曝 |
+| LDM Fix | 调整局部调光参数，减轻 HDR / 杜比视界过曝 |
 | ADB Keeper | 保持 ADB 开关的开启状态 |
 | 4K UI Switch | 在「系统设置 > 通用设置」中显示「UI 显示模式」选项 |
-| HDR10+ System Report | 向电视系统上报 HDR10+ 能力，供电视自身播放使用（实际效果未验证） |
+| HDR10+ System Report | 向电视系统上报 HDR10+ 能力，供电视自身播放使用 |
 | Support IMAX | 在图像模式中显示「IMAX 模式」 |
-| Support AISR Level | 在「图像参数 > 清晰度」中显示超分辨率强度调节 |
-| Support Volume Balance | 在声音设置中显示「音量均衡」 |
-| Support LLDV | 声明支持低延迟杜比视界，使 Windows 能够识别杜比视界 |
+| Support AISR Level | 在「图像参数 > 清晰度」中显示「超分辨率强度」调节 |
+| Support Volume Balance | 在声音设置中显示「音量均衡」，并在快捷设置的声音页新增「音量均衡」开关 |
+| Support LLDV | 使 HDMI 和 DP 输入声明支持低延迟杜比视界 |
 | Support DP Audio | 使 DP 输入声明与 HDMI 相同的音频格式，支持通过 DP 输出比特流 |
 | Support DP HDR10+ | 使 DP 输入声明 HDR10+ |
 | Support DP HLG | 使 DP 输入声明 HLG |
 | Support DP Video Modes | 使 DP 输入声明 1080p24/25/30、4K24/25/30 等 HDMI 已有的视频模式 |
 | Support DP xvYCC | 使 DP 输入声明 xvYCC601/709 色彩空间 |
-| Support FreeSync/VRR | 给非 FreeSync 的 HDMI EDID 补上 FreeSync 和 HDMI Forum VRR，给 DP Standard 补上 AMD VSDB |
-| Support FreeSync HDR | 让 AMD 显卡把电视识别为支持 FreeSync HDR 直通色彩模式和局部调光（非 FreeSync EDID 需先开启 FreeSync/VRR） |
-| HDR Vivid 2022 | 在 HDMI EDID 中声明 HDR Vivid（2022 版，Length 14）；开启一版会自动关闭另一版 |
-| HDR Vivid 2025 | 在 HDMI EDID 中声明 HDR Vivid（2025 版，Length 27）；开启一版会自动关闭另一版 |
+| Support FreeSync/VRR | 使非 FreeSync 的 HDMI 声明 FreeSync 和 HDMI Forum VRR 和 DP 标准声明 AMD VSDB |
+| Support FreeSync HDR | 使 AMD 显卡识别 FreeSync HDR 直通色彩模式和局部调光 |
+| HDR Vivid 2022 | 使 HDMI 输入声明 HDR Vivid（2022 版） |
+| HDR Vivid 2025 | 使 HDMI 输入声明 HDR Vivid（2025 版） |
 | FreeSync Keep Mode | 开启 FreeSync 或杜比视界信号带有游戏标志时，不再自动切换到游戏图像模式 |
-| [Decorative Light](modules/xposed/src/decorative-light/README.md) | 自定义装饰灯颜色，支持通过 DDP / sACN（如 OpenRGB）网络控制灯光；可选刷入自定义 MCU 固件，让 24 颗灯珠独立控制 |
+| [Decorative Light](modules/xposed/src/decorative-light/README.md) | 自定义装饰灯颜色，支持通过 DDP / sACN 网络控制灯光；可选刷入自定义 MCU 固件，让 24 颗灯珠独立控制 |
 
 ### Xposed 模块
 
@@ -92,19 +92,19 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | TvPlayerKeep | 从信号源进入系统设置时不黑屏 |
 | SignalKeep | 缩短信号源与电视系统之间切换的黑屏时间 |
 | CastPip | 允许 AirPlay 和视频 App 投屏（DLNA）以小窗叠加在信号源画面之上 |
-| HomeRef | 默认桌面不是系统桌面时，使系统的「返回桌面」判断和跳转指向当前默认桌面 |
+| HomeRef | 默认桌面不是系统桌面时，使系统的返回桌面判断和跳转指向当前默认桌面 |
 | InstallUnlock | 解除小米包安装器依据云端黑名单对部分应用的安装拦截 |
 | NoSignalAudioMode | 信号源在无信号倒计时结束后进入音响模式，信号恢复时自动亮屏 |
 | MoreDisplaySettings | 快捷设置的图像页新增「更多图像设置」入口 |
 | GameMenu | 游戏设置条的功能项合并到快捷设置中的「游戏」页，并新增 FPS 计数器、计时器、秒表 |
-| DolbyVisionTitle | 在杜比视界模式时，快捷设置的标题显示 Dolby Vision |
-| MediaBadge | 根据播放内容显示 HDR10 / HLG / Dolby / DTS 等角标，可在快捷设置的「专业功能」页开关显示 |
+| DolbyVisionTitle | 在杜比视界模式时，快捷设置的信号类型显示 Dolby Vision |
+| MediaBadge | 根据播放内容显示 HDR10 / HLG / Dolby / DTS 等角标，可在快捷设置的「专业功能」页开关 |
 | SignalInfoBadge | 简化信号源信息角标，可在快捷设置的「专业功能」页开关显示 |
 | VoiceKeyMap | 自定义遥控器语音键的单击、双击、长按动作：息屏（音响模式）、切换信号源、启动应用 |
 | VolumeBalanceSwitch | 在快捷设置的声音页新增「音量均衡」开关 |
 | LocalDimmingMemory | 按视频格式分别记忆精密光控档位，可在快捷设置的「专业功能」页开关 |
 | SourceVolumeMemory | 信号源和电视系统分别记住音量，切换时自动恢复，可在快捷设置的「专业功能」页开关 |
-| MicStream | 电视麦克风可在电脑上使用，支持 [Windows 接收端](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic) 和 [macOS 接收端（源码）](pc/MiTvMic/macos)，可在快捷设置的「专业功能」页开关 |
+| MicStream | 电视麦克风可在电脑上使用，支持 [Windows/macOS 接收端](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic) ，可在快捷设置的「专业功能」页开关 |
 
 ## 常见问题
 
@@ -137,20 +137,19 @@ python app\build.py
 - Xposed 模块输出到 `modules/xposed/dist/`。Magisk 模块从 `modules/magisk/src/` 打包为 `modules/magisk/dist/` 中的 zip，版本号见各模块的 `module.prop`。应用构建时从这两个 `dist` 目录取用，输出到 `dist/`。
 - 内置的 Aerial APK（[pengchujin/aerial-tv](https://github.com/pengchujin/aerial-tv)，MIT）若在 `app/bundled/aerial.apk` 不存在，构建时会自动下载最新 Release，并按 GitHub 提供的 SHA-256 校验。内置的 Vector v2.2（GPL-3.0，[JingMatrix/Vector](https://github.com/JingMatrix/Vector)）放在 `app/bundled/vector.zip`，不存在时构建会下载并按 GitHub 提供的 SHA-256 校验。
 - 使用自己的签名时替换 `KEYSTORE`。签名不同的应用无法覆盖安装。
-- macOS 接收端：需要 macOS 13+ 和 [BlackHole 2ch](https://existential.audio/blackhole/)；安装 Xcode Command Line Tools 后运行 `bash pc/MiTvMic/macos/build.sh`，输出在 `pc/MiTvMic/macos/dist/`。启用登录项前建议把 app 移到 `/Applications` 或 `~/Applications`。
 
 ## 贡献
 
-提交前请安装 [pre-commit](https://pre-commit.com)（需要 JDK 11+）：`pip install pre-commit && pre-commit install`。PR 会自动运行同样的检查。
+提交前请安装 [pre-commit](https://pre-commit.com)（需要 JDK 11+）：`pip install pre-commit && pre-commit install`。
 
 ## 许可
 
-[GNU GPL v3.0](LICENSE)。随应用附带的 Aerial 仍遵循其原有的 MIT 许可。
+[GNU GPL v3.0](LICENSE)。
 
 ## 致谢
 
 - [Aerial](https://github.com/pengchujin/aerial-tv)（MIT）：随应用附带的桌面
-- [Magisk](https://github.com/topjohnwu/Magisk)、[Vector](https://github.com/JingMatrix/Vector)
+- [Magisk](https://github.com/topjohnwu/Magisk)（GPL-3.0）、[Vector](https://github.com/JingMatrix/Vector)（GPL-3.0）
 - [VB-CABLE](https://vb-audio.com/Cable/)（VB-Audio）：Windows 版 MiTvMic 使用的虚拟声卡驱动
 - [BlackHole](https://existential.audio/blackhole/)（GPL-3.0）：macOS 版 MiTvMic 使用的虚拟声卡驱动
-- 贡献者：[@Rin010](https://github.com/Rin010)（NoSignalAudioMode、Decorative Light）、[@Filey-Aaron](https://github.com/Filey-Aaron)（MediaBadge）、酷安 @伏犬（ADB Keeper、4K UI Switch）
+- 贡献者：[@Rin010](https://github.com/Rin010)（NoSignalAudioMode、Decorative Light、）、[@Filey-Aaron](https://github.com/Filey-Aaron)（MediaBadge）、酷安 @伏犬（ADB Keeper、4K UI Switch）、[@sghcf](https://github.com/sghcf)（MiTvMic for macOS）

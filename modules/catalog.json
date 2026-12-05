@@ -78,7 +78,7 @@
     "asset": "apk_dolbyvisiontitle.apk",
     "ui": {
       "title": "杜比视界标题",
-      "desc": "在杜比视界模式时，快捷设置的标题显示 Dolby Vision。"
+      "desc": "在杜比视界模式时，快捷设置的信号类型显示 Dolby Vision。"
     }
   },
   {
@@ -225,7 +225,7 @@
     "companion": "volume-balance-switch",
     "ui": {
       "title": "音量均衡",
-      "desc": "在声音设置中显示“音量均衡”，并在快捷设置的声音页新增「音量均衡」开关。"
+      "desc": "在声音设置中显示「音量均衡」，并在快捷设置的声音页新增「音量均衡」开关。"
     }
   },
   {
@@ -239,7 +239,7 @@
     "asset": "mod_dvedid.zip",
     "ui": {
       "title": "LLDV 支持",
-      "desc": "声明支持低延迟杜比视界，使 Windows 能够识别杜比视界。"
+      "desc": "使 HDMI 和 DP 输入声明支持低延迟杜比视界。"
     }
   },
   {
@@ -295,8 +295,8 @@
     "asset": "mod_freesyncedid.zip",
     "ui": {
       "title": "FreeSync/VRR 声明",
-      "desc": "给非 FreeSync 的 HDMI EDID 补上 FreeSync 和 HDMI Forum VRR，给 DP Standard 补上 AMD VSDB。",
-      "warn": "电视端 FreeSync 未开启时可能出现黑屏或异常，仅建议测试。"
+      "desc": "使非 FreeSync 的 HDMI 声明 FreeSync 和 HDMI Forum VRR 和 DP 标准声明 AMD VSDB。",
+      "warn": "电视端 FreeSync 未开启时可能会出现黑屏或异常。"
     }
   },
   {
@@ -311,7 +311,7 @@
     "ui": {
       "title": "FreeSync HDR 支持",
       "desc": "使 AMD 显卡识别 FreeSync HDR 直通色彩模式和局部调光。",
-      "warn": "非 FreeSync 的 EDID 需先开启 FreeSync/VRR；Nvidia 显卡无效；若 HDR 颜色或亮度异常，卸载模块即可恢复。"
+      "warn": "电视端需先开启 FreeSync；Nvidia 显卡无效。"
     }
   },
   {
@@ -354,8 +354,8 @@
     "asset": "mod_hdrvivid2022.zip",
     "ui": {
       "title": "HDR Vivid 2022",
-      "desc": "在 HDMI EDID 中声明 HDR Vivid 动态元数据（2022 版）。",
-      "warn": "与 2025 版互斥，开启本版会自动关闭另一版。"
+      "desc": "使 HDMI 输入声明 HDR Vivid（2022 版）。",
+      "warn": "与 HDR Vivid 2025 版互斥。"
     }
   },
   {
@@ -370,8 +370,8 @@
     "asset": "mod_hdrvivid2025.zip",
     "ui": {
       "title": "HDR Vivid 2025",
-      "desc": "在 HDMI EDID 中声明 HDR Vivid 动态元数据（2025 版）。",
-      "warn": "与 2022 版互斥，开启本版会自动关闭另一版。"
+      "desc": "使 HDMI 输入声明 HDR Vivid（2025 版）。",
+      "warn": "与 HDR Vivid 2022 版互斥。"
     }
   },
   {
@@ -393,8 +393,8 @@
     },
     "ui": {
       "title": "装饰灯",
-      "desc": "自定义装饰灯颜色，支持通过 DDP / sACN 网络控制灯光并提供 MCU 固件刷写功能。需先启用「ADB 常开」。",
-      "warn": "刷写 MCU 固件存在风险，卸载不会回滚 MCU 固件。",
+      "desc": "自定义装饰灯颜色，支持通过 DDP / sACN 网络控制灯光并提供 MCU 固件刷写功能。",
+      "warn": "需先启用「ADB 常开」；刷写 MCU 固件存在风险，卸载不会回滚 MCU 固件。",
       "confirm": "该模块会为系统灯控库打补丁，并提供 MCU 固件刷写功能。\n仅安装模块不会刷写 MCU 固件，卸载模块不会回滚已刷入的 MCU 固件。\n\n注意：\nMCU 负责背光和装饰灯，刷写 MCU 固件可能背光异常（表现为黑屏）或灯光异常，主要救法是通过 ADB 操作界面，刷回原版进行恢复。前提是 MCU 的引导程序正常，还能接收刷写命令。",
       "requires_msg": "为降低风险，安装此模块前需启用 ADB 常开",
       "fw_only": true,
@@ -432,7 +432,7 @@
     "asset": "mod_hgig.zip",
     "ui": {
       "title": "HGIG 修复",
-      "desc": "修复 OS 3.0.109 中 HDR 色调映射的 HGIG 档位错位。",
+      "desc": "修复 HDR 色调映射的 HGIG 档位错位。",
       "fix": true,
       "fw_only": true
     }
@@ -444,7 +444,7 @@
     "asset": "mod_ldm.zip",
     "ui": {
       "title": "LDM 局部调光修复",
-      "desc": "调整 OS 3.0.109 的局部调光参数，减轻 HDR / 杜比视界过曝。",
+      "desc": "调整局部调光参数，减轻 HDR / 杜比视界过曝。",
       "fix": true,
       "fw_only": true
     }
