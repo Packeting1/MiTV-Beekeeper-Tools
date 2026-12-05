@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import SwiftUI
 
 struct ReceiverView: View {
@@ -83,6 +84,9 @@ struct ReceiverView: View {
                 } else {
                     HStack {
                         Picker("已配对显示器", selection: $receiver.selectedID) {
+                            if receiver.selectedID == nil {
+                                Text("未选择").tag(Optional<UUID>.none)
+                            }
                             ForEach(receiver.displays) { display in
                                 Text("\(display.name)  ·  \(display.address)").tag(Optional(display.id))
                             }
@@ -174,7 +178,12 @@ struct ReceiverView: View {
                 if receiver.blackHoleAvailable {
                     Button("设为系统输入") { receiver.useSystemInput() }
                 } else {
-                    Button("重新检测") { receiver.refreshAudioDevice() }
+                    HStack(spacing: 8) {
+                        Button("重新检测") { receiver.refreshAudioDevice() }
+                        if let url = URL(string: "https://existential.audio/blackhole/") {
+                            Link("下载 BlackHole", destination: url)
+                        }
+                    }
                 }
             }
             VStack(alignment: .leading, spacing: 7) {
@@ -208,9 +217,12 @@ struct ReceiverView: View {
             }
             Spacer(minLength: 0)
             HStack {
-                Toggle("断线时重连", isOn: $receiver.autoReconnect)
-                    .disabled(receiver.busy)
-                    .help("应用开启且正在接收时，断线后自动查找已配对的显示器")
+                Toggle("自动查找并重连", isOn: Binding(
+                    get: { receiver.autoReconnect },
+                    set: { receiver.setAutoReconnect($0) }
+                ))
+                .disabled(receiver.selected == nil || receiver.phase == .scanning || receiver.phase == .pairing)
+                .help("按当前显示器保存；断线后扫描局域网，跟随电视 IP 变化；关闭时只重连保存的地址")
                 Spacer()
                 if receiver.phase.isStreaming {
                     Button("停止接收") { receiver.stop() }
@@ -238,7 +250,7 @@ struct ReceiverView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if receiver.phase == .scanning || receiver.phase == .pairing {
-                Button("取消") { receiver.stop() }
+                Button("取消") { receiver.cancel() }
             }
         }
         .frame(minHeight: 24)

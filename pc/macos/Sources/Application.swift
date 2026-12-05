@@ -29,6 +29,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 == DescType(keyAELaunchedAsLogInItem)
         installMainMenu()
         installStatusItem()
+        receiver.startIfEnabled()
         if !loginLaunch { openWindow() }
     }
 
@@ -42,7 +43,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        if receiver.busy { receiver.stop() }
+        receiver.shutdown()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -131,6 +132,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             let alert = NSAlert()
             alert.messageText = "无法更改登录时启动"
             alert.informativeText = error.localizedDescription
+                + "\n\n如果应用仍在下载目录或 dist 目录，请先把它移到「应用程序」文件夹再试。"
             alert.addButton(withTitle: "好")
             activate()
             alert.runModal()

@@ -29,7 +29,7 @@ struct BlackHoleDevice {
                 return BlackHoleDevice(id: id)
             }
         }
-        throw MicError.audio("找不到 BlackHole 2ch。请确认驱动已安装并出现在「系统设置 → 声音」中")
+        throw MicError.audio("找不到 \(name)。请确认驱动已安装并出现在「系统设置 → 声音」中")
     }
 
     func setDefaultInput() throws {
@@ -59,6 +59,9 @@ final class BlackHoleOutput {
     private let sourceFormat: StreamFormat
     private let slots = DispatchSemaphore(value: 5)
     private let device: BlackHoleDevice
+    private let stateLock = NSLock()
+    private var configurationChanged = false
+    private var observer: NSObjectProtocol?
     private var preroll = 0
 
     init(device: BlackHoleDevice, sourceFormat: StreamFormat) throws {
@@ -78,7 +81,6 @@ final class BlackHoleOutput {
                                  0, &deviceID, UInt32(MemoryLayout<AudioDeviceID>.size)),
             "为接收音频选择 BlackHole 2ch"
         )
-        try checkRoute()
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         engine.prepare()
@@ -87,10 +89,24 @@ final class BlackHoleOutput {
         } catch {
             throw MicError.audio("无法启动 BlackHole 2ch 输出（\(error.localizedDescription)）")
         }
-        try checkRoute()
+        do {
+            try checkRoute()
+        } catch {
+            engine.stop()
+            throw error
+        }
+        // AVAudioEngine 在设备/路由变化时可能停止或静音；标记后让上层重建输出。
+        observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in
+            self?.markConfigurationChanged()
+        }
     }
 
     deinit {
+        if let observer = observer {
+            NotificationCenter.default.removeObserver(observer)
+        }
         player.stop()
         engine.stop()
     }
@@ -127,14 +143,24 @@ final class BlackHoleOutput {
         return peak
     }
 
+    private func markConfigurationChanged() {
+        stateLock.lock()
+        configurationChanged = true
+        stateLock.unlock()
+    }
+
     private func checkRoute() throws {
-        guard let unit = engine.outputNode.audioUnit else { throw MicError.audio("BlackHole 2ch 已断开") }
+        stateLock.lock()
+        let changed = configurationChanged
+        stateLock.unlock()
+        guard !changed else { throw MicError.audio("\(BlackHoleDevice.name) 音频路由已变化") }
+        guard let unit = engine.outputNode.audioUnit else { throw MicError.audio("\(BlackHoleDevice.name) 已断开") }
         var current = AudioDeviceID(0)
         var size = UInt32(MemoryLayout<AudioDeviceID>.size)
         let status = AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global,
                                           0, &current, &size)
-        guard status == noErr, current == device.id, preroll == 0 || engine.isRunning else {
-            throw MicError.audio("BlackHole 2ch 输出已中断")
+        guard status == noErr, current == device.id, engine.isRunning else {
+            throw MicError.audio("\(BlackHoleDevice.name) 输出已中断")
         }
     }
 

@@ -40,8 +40,12 @@ final class SessionControl: @unchecked Sendable {
     private let condition = NSCondition()
     private var cancelled = false
     private var currentGain: Float
+    private var currentAutoFind: Bool
 
-    init(gain: Float = 1) { currentGain = gain }
+    init(gain: Float = 1, autoFind: Bool = false) {
+        currentGain = gain
+        currentAutoFind = autoFind
+    }
 
     var gain: Float {
         get {
@@ -52,6 +56,19 @@ final class SessionControl: @unchecked Sendable {
         set {
             condition.lock()
             currentGain = newValue
+            condition.unlock()
+        }
+    }
+
+    var autoFind: Bool {
+        get {
+            condition.lock()
+            defer { condition.unlock() }
+            return currentAutoFind
+        }
+        set {
+            condition.lock()
+            currentAutoFind = newValue
             condition.unlock()
         }
     }
@@ -172,26 +189,44 @@ struct MicProtocol {
                 nextSend += 0.65
             }
             var polls = targets.map { pollfd(fd: $0.fd, events: Int16(POLLIN), revents: 0) }
-            if poll(&polls, nfds_t(polls.count), 80) <= 0 { continue }
-            for event in polls where event.revents & Int16(POLLIN) != 0 {
-                guard let (reply, source) = try? Self.receiveDatagram(event.fd),
-                      UInt16(bigEndian: source.sin_port) == port else { continue }
-                let address = Self.addressString(source.sin_addr)
-                if reply.hasPrefix("MITVMIC-FOUND ") {
-                    let proof = String(reply.dropFirst("MITVMIC-FOUND ".count))
-                    if let entry = credentials.first(where: {
-                        Self.proof("found \(nonce) \(address)", token: $0.token) == proof
-                    }) {
-                        let display = DiscoveredDisplay(address: address, name: entry.display.name,
-                                                        pairingID: entry.display.id)
-                        if pairedOnly { return [display] }
-                        displays[address] = display
+            let ready = poll(&polls, nfds_t(polls.count), 80)
+            if ready < 0 {
+                if errno == EINTR { continue }
+                throw MicError.network("扫描局域网", errno)
+            }
+            if ready == 0 { continue }
+            // poll 的错误事件必须消费掉，否则会立即再次返回，形成忙循环。
+            var failed: Set<Int32> = []
+            for (index, event) in polls.enumerated() {
+                if event.revents & Int16(POLLIN) != 0 {
+                    guard let (reply, source) = try? Self.receiveDatagram(event.fd),
+                          UInt16(bigEndian: source.sin_port) == port else { continue }
+                    let address = Self.addressString(source.sin_addr)
+                    if reply.hasPrefix("MITVMIC-FOUND ") {
+                        let proof = String(reply.dropFirst("MITVMIC-FOUND ".count))
+                        if let entry = credentials.first(where: {
+                            Self.proof("found \(nonce) \(address)", token: $0.token) == proof
+                        }) {
+                            let display = DiscoveredDisplay(address: address, name: entry.display.name,
+                                                            pairingID: entry.display.id)
+                            if pairedOnly { return [display] }
+                            displays[address] = display
+                        }
+                    } else if !pairedOnly, reply.hasPrefix("MITVMIC "), displays[address] == nil {
+                        let name = String(reply.dropFirst("MITVMIC ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                        displays[address] = DiscoveredDisplay(address: address, name: name.isEmpty ? address : name,
+                                                              pairingID: nil)
                     }
-                } else if !pairedOnly, reply.hasPrefix("MITVMIC "), displays[address] == nil {
-                    let name = String(reply.dropFirst("MITVMIC ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
-                    displays[address] = DiscoveredDisplay(address: address, name: name.isEmpty ? address : name,
-                                                          pairingID: nil)
+                } else if event.revents & Int16(POLLERR | POLLHUP | POLLNVAL) != 0 {
+                    failed.insert(targets[index].fd)
                 }
+            }
+            if !failed.isEmpty {
+                for target in targets where failed.contains(target.fd) {
+                    _ = Darwin.close(target.fd)
+                }
+                targets.removeAll { failed.contains($0.fd) }
+                if targets.isEmpty { break }
             }
         }
         return displays.values.sorted { $0.address < $1.address }
@@ -213,8 +248,19 @@ struct MicProtocol {
                 nextSend = Self.now + 1
             }
             var event = pollfd(fd: target.fd, events: Int16(POLLIN), revents: 0)
-            guard poll(&event, 1, 90) > 0, event.revents & Int16(POLLIN) != 0,
-                  let (reply, source) = try? Self.receiveDatagram(target.fd),
+            let ready = poll(&event, 1, 90)
+            if ready < 0 {
+                if errno == EINTR { continue }
+                throw MicError.network("等待显示器响应", errno)
+            }
+            if ready == 0 { continue }
+            if event.revents & Int16(POLLIN) == 0 {
+                if event.revents & Int16(POLLERR | POLLHUP | POLLNVAL) != 0 {
+                    throw MicError.network("等待显示器响应", ECONNREFUSED)
+                }
+                continue
+            }
+            guard let (reply, source) = try? Self.receiveDatagram(target.fd),
                   source.sin_addr.s_addr == endpoint.sin_addr.s_addr, source.sin_port == endpoint.sin_port else {
                 continue
             }

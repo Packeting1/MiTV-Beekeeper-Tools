@@ -37,11 +37,23 @@ final class ReceiverModel: ObservableObject {
     @Published private(set) var blackHoleAvailable = false
     @Published private(set) var level: Float = 0
     @Published private(set) var format: StreamFormat?
-    @Published var selectedID: UUID?
-    @Published var manualAddress = ""
-    @Published var autoReconnect: Bool {
-        didSet { defaults.set(autoReconnect, forKey: "autoReconnect") }
+    // 与 Windows 客户端一致：enabled 会持久化；断线后始终重连保存的地址，
+    // autoReconnect 只控制是否扫描局域网以跟随电视 IP 变化。
+    @Published private(set) var enabled: Bool {
+        didSet { defaults.set(enabled, forKey: "enabled") }
     }
+    @Published private(set) var autoReconnect = false
+    @Published var selectedID: UUID? {
+        didSet {
+            guard oldValue != selectedID else { return }
+            defaults.set(selectedID?.uuidString ?? "", forKey: "selectedID")
+            autoReconnect = selectedID.map { store.autoReconnect(for: $0) } ?? false
+            if enabled, !busy, selected != nil {
+                start()
+            }
+        }
+    }
+    @Published var manualAddress = ""
     @Published var gain: Double {
         didSet {
             defaults.set(gain, forKey: "gain")
@@ -61,8 +73,14 @@ final class ReceiverModel: ObservableObject {
     init() {
         let displays = store.displays()
         self.displays = displays
-        selectedID = displays.first?.id
-        autoReconnect = defaults.object(forKey: "autoReconnect") as? Bool ?? true
+        enabled = defaults.object(forKey: "enabled") as? Bool ?? true
+        if let saved = defaults.string(forKey: "selectedID") {
+            let savedID = saved.isEmpty ? nil : UUID(uuidString: saved)
+            selectedID = displays.first { $0.id == savedID }?.id
+        } else {
+            selectedID = nil
+        }
+        autoReconnect = selectedID.map { store.autoReconnect(for: $0) } ?? false
         let savedGain = defaults.object(forKey: "gain") as? Double ?? 1
         gain = savedGain.isFinite && (0...3).contains(savedGain) ? savedGain : 1
     }
@@ -74,16 +92,19 @@ final class ReceiverModel: ObservableObject {
     func useSystemInput() {
         do {
             try BlackHoleDevice.find().setDefaultInput()
+            blackHoleAvailable = true
             message = "系统声音输入已设为 BlackHole 2ch。"
+            if phase == .failed, session == nil { phase = .idle }
         } catch {
             refreshAudioDevice()
             message = error.localizedDescription
-            if !phase.isStreaming { phase = .failed }
+            if session == nil { phase = .failed }
         }
     }
 
     func scan() {
         guard !busy else { return }
+        found = []
         let address = trimmedAddress
         guard address.isEmpty || MicProtocol.isIPv4(address) else {
             fail(MicError.invalidAddress)
@@ -140,6 +161,7 @@ final class ReceiverModel: ObservableObject {
                 guard let self, self.finish(job.id) else { return }
                 do {
                     let token = try result.get()
+                    let previous = self.selected
                     let replaced = self.displays.filter { $0.address == address }
                     let id = UUID()
                     let display = SavedDisplay(id: id, name: name, address: address)
@@ -152,10 +174,25 @@ final class ReceiverModel: ObservableObject {
                         throw error
                     }
                     self.displays = updated
-                    self.selectedID = id
-                    self.message = "已与 \(name) 配对。点「开始接收」收音。"
+                    if let previous, self.selected == nil {
+                        if self.store.autoReconnect(for: previous.id) {
+                            self.store.setAutoReconnect(true, for: id)
+                        }
+                        self.selectedID = id
+                        if !self.enabled {
+                            self.message = "已与 \(name) 配对。点「开始接收」收音。"
+                        }
+                    } else if previous == nil {
+                        self.defaults.set("", forKey: "selectedID")
+                        self.message = self.enabled
+                            ? "已与 \(name) 配对。请在「已配对」列表中选择它。"
+                            : "已与 \(name) 配对。请在「已配对」列表中选择它，再点「开始接收」。"
+                    } else {
+                        self.message = "已与 \(name) 配对。请在「已配对」列表中选择它。"
+                    }
                     for old in replaced {
                         try? self.store.deleteToken(for: old.id)
+                        self.store.setAutoReconnect(false, for: old.id)
                     }
                 } catch {
                     self.fail(error)
@@ -167,11 +204,12 @@ final class ReceiverModel: ObservableObject {
     func removeSelected() {
         guard !busy, let selected else { return }
         do {
-            try store.deleteToken(for: selected.id)
             let remaining = displays.filter { $0.id != selected.id }
             try store.saveDisplays(remaining)
+            try? store.deleteToken(for: selected.id)
+            store.setAutoReconnect(false, for: selected.id)
             displays = remaining
-            selectedID = remaining.first?.id
+            selectedID = nil
             phase = .idle
             message = "已从这台 Mac 移除 \(selected.name) 的配对。"
         } catch {
@@ -181,6 +219,11 @@ final class ReceiverModel: ObservableObject {
 
     func start() {
         guard !busy, let selected else { return }
+        enabled = true
+        guard MicProtocol.isIPv4(selected.address) else {
+            fail(MicError.audio("保存的显示器地址无效，请重新配对。"))
+            return
+        }
         let credential: DisplayCredential
         do {
             _ = try BlackHoleDevice.find()
@@ -191,11 +234,10 @@ final class ReceiverModel: ObservableObject {
             fail(error)
             return
         }
-        let retry = autoReconnect
         let job = begin(.connecting, message: "正在连接 \(selected.name)…")
         worker.async { [weak self] in
             let result = Result {
-                try Self.run(credential: credential, autoReconnect: retry, control: job.control) { event in
+                try Self.run(credential: credential, control: job.control) { event in
                     DispatchQueue.main.async { [weak self] in
                         guard let self, self.session?.id == job.id else { return }
                         self.update(event, displayID: selected.id)
@@ -209,22 +251,42 @@ final class ReceiverModel: ObservableObject {
         }
     }
 
+    func startIfEnabled() {
+        guard enabled, selected != nil, !busy else { return }
+        start()
+    }
+
+    func setAutoReconnect(_ on: Bool) {
+        guard let id = selectedID else { return }
+        autoReconnect = on
+        store.setAutoReconnect(on, for: id)
+        session?.control.autoFind = on
+    }
+
     func stop() {
-        let previous = phase
+        enabled = false
+        cancelSession(message: phase.isStreaming ? "接收已停止。" : "操作已取消。")
+    }
+
+    func cancel() {
+        cancelSession(message: "操作已取消。")
+    }
+
+    func shutdown() {
+        cancelSession(message: nil)
+    }
+
+    private func cancelSession(message: String?) {
         session?.control.cancel()
         session = nil
         phase = .idle
         format = nil
         level = 0
-        if previous.isStreaming {
-            message = "接收已停止。"
-        } else {
-            message = "操作已取消。"
-        }
+        if let message = message { self.message = message }
     }
 
     private func begin(_ phase: Phase, message: String) -> (id: UUID, control: SessionControl) {
-        let job = (id: UUID(), control: SessionControl(gain: Float(gain)))
+        let job = (id: UUID(), control: SessionControl(gain: Float(gain), autoFind: autoReconnect))
         session = job
         self.phase = phase
         self.message = message
@@ -277,32 +339,36 @@ final class ReceiverModel: ObservableObject {
     }
 
     nonisolated private static func run(
-        credential: DisplayCredential, autoReconnect: Bool, control: SessionControl, report: (StreamEvent) -> Void
+        credential: DisplayCredential, control: SessionControl, report: (StreamEvent) -> Void
     ) throws {
         var credential = credential
         let client = MicProtocol()
-        var retryDelay: TimeInterval = 2
+        var nextDiscovery: TimeInterval = 0
+        // 与 Windows MicWorker 一致：连接失败后持续重连；autoFind 只额外负责
+        // 每 8 秒扫描一次局域网，以便电视换 IP 后自动更新地址。
         while true {
             try control.check()
-            var receivedAudio = false
             do {
                 let device = try BlackHoleDevice.find()
-                let previousAddress = credential.display.address
-                if autoReconnect {
-                    let signed = try? client.scan(manual: previousAddress, credentials: [credential],
-                                                  pairedOnly: true, control: control)
-                    try control.check()
-                    if let address = signed?.first?.address, address != previousAddress {
+                var address = credential.display.address
+                let discoveryNow = ProcessInfo.processInfo.systemUptime
+                if control.autoFind, discoveryNow >= nextDiscovery {
+                    nextDiscovery = discoveryNow + 8
+                    if let signed = try? client.scan(manual: address, credentials: [credential],
+                                                     pairedOnly: true, control: control),
+                       let found = signed.first, found.address != address {
+                        address = found.address
                         credential.display.address = address
                         report(.located(address))
                     }
+                    try control.check()
                 }
-                let address = credential.display.address
                 report(.connecting(address))
                 var format: StreamFormat?
                 var output: BlackHoleOutput?
                 var nextMeter: TimeInterval = 0
                 var peak: Float = 0
+                var receivedAudio = false
                 try client.stream(address: address, token: credential.token, control: control) { incoming in
                     format = incoming
                     output = try BlackHoleOutput(device: device, sourceFormat: incoming)
@@ -323,11 +389,14 @@ final class ReceiverModel: ObservableObject {
             } catch {
                 try control.check()
                 if case MicError.tokenRejected = error { throw error }
-                if !autoReconnect { throw error }
-                if receivedAudio { retryDelay = 2 }
-                report(.retry(error.localizedDescription, retryDelay))
-                try control.wait(retryDelay)
-                retryDelay = min(retryDelay * 2, 8)
+                let delay: TimeInterval
+                if let micError = error as? MicError, case .audio = micError {
+                    delay = 5
+                } else {
+                    delay = 2
+                }
+                report(.retry(error.localizedDescription, delay))
+                try control.wait(delay)
             }
         }
     }

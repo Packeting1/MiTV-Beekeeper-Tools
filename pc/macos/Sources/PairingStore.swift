@@ -12,7 +12,7 @@ struct PairingStore {
             case .needsPairing:
                 return "无法读取已保存的配对口令。请选择「重新配对」，再在显示器上按「允许」。"
             case .unavailable:
-                return "当前无法访问 Mac 钥匙串。请在 Mac 解锁后重试。"
+                return "当前无法访问 Mac 钥匙串。请确认 Mac 已解锁；如果刚更新过应用，请重新配对。"
             }
         }
     }
@@ -32,13 +32,24 @@ struct PairingStore {
         defaults.set(try JSONEncoder().encode(displays), forKey: "displays")
     }
 
+    func autoReconnect(for id: UUID) -> Bool {
+        let ids = defaults.stringArray(forKey: "autoReconnectIDs") ?? []
+        return ids.contains(id.uuidString)
+    }
+
+    func setAutoReconnect(_ on: Bool, for id: UUID) {
+        var ids = Set(defaults.stringArray(forKey: "autoReconnectIDs") ?? [])
+        if on { ids.insert(id.uuidString) } else { ids.remove(id.uuidString) }
+        defaults.set(Array(ids), forKey: "autoReconnectIDs")
+    }
+
     func credentials(for display: SavedDisplay) throws -> DisplayCredential {
         var query = try key(for: display.id)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound || status == errSecInteractionNotAllowed || status == errSecAuthFailed {
+        if status == errSecItemNotFound {
             throw CredentialError.needsPairing
         }
         try check(status, "读取配对口令")
