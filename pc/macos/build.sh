@@ -10,6 +10,24 @@ mkdir -p "$build_dir" "$release_dir"
 work_dir="$(mktemp -d "$build_dir/package.XXXXXXXX")"
 trap 'rm -rf "$work_dir"' EXIT
 
+# 和 Windows 版共用 AssemblyInfo.cs 的日期版本号；同一天再次发布时第四位写入构建号。
+version_file="$project_dir/../MiTvMic/AssemblyInfo.cs"
+if [[ ! -f "$version_file" ]]; then
+    echo "找不到 Windows 版本文件：$version_file" >&2
+    exit 1
+fi
+version="$(sed -n 's/.*AssemblyVersion("\([^"]*\)").*/\1/p' "$version_file" | head -n1)"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+    echo "无法从 $version_file 读取有效的 Windows 版本号" >&2
+    exit 1
+fi
+IFS=. read -r major minor patch revision <<< "$version"
+minor=$((10#$minor))
+patch=$((10#$patch))
+revision=$((10#${revision:-0}))
+short_version="$major.$minor.$patch"
+build_version="$(printf '%s%02d%02d%02d' "$major" "$minor" "$patch" "$revision")"
+
 sdk="$(xcrun --sdk macosx --show-sdk-path)"
 export CLANG_MODULE_CACHE_PATH="$build_dir/module-cache"
 staged="$work_dir/MiTvMic for Mac.app"
@@ -21,6 +39,8 @@ done
 xcrun lipo -create "$work_dir/MiTvMicMac-arm64" "$work_dir/MiTvMicMac-x86_64" \
     -output "$staged/Contents/MacOS/MiTvMicMac"
 cp Resources/Info.plist "$staged/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $short_version" "$staged/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_version" "$staged/Contents/Info.plist"
 cp "$project_dir/../../LICENSE" "$staged/Contents/Resources/LICENSE"
 codesign --force --sign "${MITVMIC_SIGN_IDENTITY:--}" "$staged"
 codesign --verify --strict "$staged"
