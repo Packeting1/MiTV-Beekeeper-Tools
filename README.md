@@ -104,7 +104,7 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | VolumeBalanceSwitch | 在快捷设置的声音页新增「音量均衡」开关 |
 | LocalDimmingMemory | 按视频格式分别记忆精密光控档位，可在快捷设置的「专业功能」页开关 |
 | SourceVolumeMemory | 信号源和电视系统分别记住音量，切换时自动恢复，可在快捷设置的「专业功能」页开关 |
-| MicStream | 电视麦克风可在电脑上使用，支持 [Windows 接收端](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic) 和 [macOS 接收端（源码与构建说明）](pc/macos/README.md)，可在快捷设置的「专业功能」页开关 |
+| MicStream | 电视麦克风可在电脑上使用，支持 [Windows 接收端](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic) 和 [macOS 接收端（源码）](pc/MiTvMic/macos)，可在快捷设置的「专业功能」页开关 |
 
 ## 常见问题
 
@@ -137,6 +137,7 @@ python app\build.py
 - Xposed 模块输出到 `modules/xposed/dist/`。Magisk 模块从 `modules/magisk/src/` 打包为 `modules/magisk/dist/` 中的 zip，版本号见各模块的 `module.prop`。应用构建时从这两个 `dist` 目录取用，输出到 `dist/`。
 - 内置的 Aerial APK（[pengchujin/aerial-tv](https://github.com/pengchujin/aerial-tv)，MIT）若在 `app/bundled/aerial.apk` 不存在，构建时会自动下载最新 Release，并按 GitHub 提供的 SHA-256 校验。内置的 Vector v2.2（GPL-3.0，[JingMatrix/Vector](https://github.com/JingMatrix/Vector)）放在 `app/bundled/vector.zip`，不存在时构建会下载并按 GitHub 提供的 SHA-256 校验。
 - 使用自己的签名时替换 `KEYSTORE`。签名不同的应用无法覆盖安装。
+- macOS 接收端：需要 macOS 13+ 和 [BlackHole 2ch](https://existential.audio/blackhole/)；安装 Xcode Command Line Tools 后运行 `bash pc/MiTvMic/macos/build.sh`，输出在 `pc/MiTvMic/macos/dist/`。启用登录项前建议把 app 移到 `/Applications` 或 `~/Applications`。
 
 ## 贡献
 

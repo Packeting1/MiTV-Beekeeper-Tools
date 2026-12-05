@@ -11,7 +11,7 @@ work_dir="$(mktemp -d "$build_dir/package.XXXXXXXX")"
 trap 'rm -rf "$work_dir"' EXIT
 
 # 和 Windows 版共用 AssemblyInfo.cs 的日期版本号；同一天再次发布时第四位写入构建号。
-version_file="$project_dir/../MiTvMic/AssemblyInfo.cs"
+version_file="$project_dir/../windows/AssemblyInfo.cs"
 if [[ ! -f "$version_file" ]]; then
     echo "找不到 Windows 版本文件：$version_file" >&2
     exit 1
@@ -41,7 +41,7 @@ xcrun lipo -create "$work_dir/MiTvMicMac-arm64" "$work_dir/MiTvMicMac-x86_64" \
 cp Resources/Info.plist "$staged/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $short_version" "$staged/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_version" "$staged/Contents/Info.plist"
-cp "$project_dir/../../LICENSE" "$staged/Contents/Resources/LICENSE"
+cp "$project_dir/../../../LICENSE" "$staged/Contents/Resources/LICENSE"
 codesign --force --sign "${MITVMIC_SIGN_IDENTITY:--}" "$staged"
 codesign --verify --strict "$staged"
 
