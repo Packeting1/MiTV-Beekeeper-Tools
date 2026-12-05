@@ -104,7 +104,7 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | VolumeBalanceSwitch | 在快捷设置的声音页新增「音量均衡」开关 |
 | LocalDimmingMemory | 按视频格式分别记忆精密光控档位，可在快捷设置的「专业功能」页开关 |
 | SourceVolumeMemory | 信号源和电视系统分别记住音量，切换时自动恢复，可在快捷设置的「专业功能」页开关 |
-| MicStream | 在电脑 [MiTvMic](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic) 上配对电视后，即可作为电脑的麦克风使用，可在快捷设置的「专业功能」页开关 |
+| MicStream | 电视麦克风可在电脑上使用，支持 [Windows 接收端](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic) 和 [macOS 接收端（源码与构建说明）](pc/macos/README.md)，可在快捷设置的「专业功能」页开关 |
 
 ## 常见问题
 
