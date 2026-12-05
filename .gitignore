@@ -2,7 +2,7 @@
 app/out/
 app/bundled/
 /dist/
-/pc/dist/
+/pc/MiTvMic/windows/dist/
 *.keystore
 *.jks
 *.idsig

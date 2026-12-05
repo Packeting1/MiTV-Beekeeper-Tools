@@ -1,6 +1,6 @@
 """用系统自带的 csc.exe 编译 MiTvMic-Installer-x64.exe（.NET Framework 4.8 + WPF，不需要装任何 SDK）。
 
-usage: python pc/build.py
+usage: python pc/MiTvMic/windows/build.py
 """
 
 import subprocess
@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SRC = ROOT / "MiTvMic" / "windows"
+SRC = ROOT
 # VB-CABLE 官方驱动包，原样内置进 exe（缺驱动时解压并运行原版安装程序）
-VENDOR = ROOT / "MiTvMic" / "windows" / "vendor" / "VBCABLE_Driver_Pack46.zip"
+VENDOR = ROOT / "vendor" / "VBCABLE_Driver_Pack46.zip"
 DIST = ROOT / "dist"
 
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
