@@ -1,7 +1,8 @@
 #!/system/bin/sh
 # EDID 类模块（LLDV、DP Audio、DP HDR10+、DP HLG、FreeSync HDR、DP 视频模式、DP xvYCC、
-# FreeSync/VRR、HDR Vivid）共用。各模块在 edid_cfg.sh 里设置 DATA_DIR、BIT，互斥模块再设置
-# OTHER_BIT。EDID_TARGET / EDID_DATA_DIR / EDID_MODDIR 可被覆盖，用于离线测试。
+# FreeSync/VRR、HDR Vivid）共用。各模块在 edid_cfg.sh 里设置 DATA_DIR、BIT；互斥模块再设置
+# OTHER_BIT，被依赖的模块再设置 DEPENDENT_BITS。EDID_TARGET / EDID_DATA_DIR / EDID_MODDIR 可被
+# 覆盖，用于离线测试。
 #
 # edid/list：每行 "name <1024 个 sha256>"，按功能位掩码编号（第 n 列 = 掩码 n-1）：
 #   bit0 LLDV、bit1 DP Audio、bit2 DP HDR10+、bit3 DP HLG、bit4 cs_eotf、
@@ -12,6 +13,7 @@ MODDIR=${EDID_MODDIR:-${0%/*}}
 . "$MODDIR/edid_cfg.sh"
 BIT=${BIT:?}
 OTHER_BIT=${OTHER_BIT:-0}
+DEPENDENT_BITS=${DEPENDENT_BITS:-0}
 TARGET_DIR=${EDID_TARGET:-/vendor/tvconfig/bsp/common/EDID_BIN}
 MNT=/vendor/tvconfig
 LOG=$DATA_DIR/edid.log
@@ -63,18 +65,19 @@ state_hash() {
   [ $# -gt 0 ] && echo "$1" || echo -
 }
 
-# transition <当前列号> <apply|restore>：目标列号，不能转换时返回 1
+# transition <当前列号> <apply|restore>：目标列号，不能转换时返回 1。
+# apply 时直接替换 OTHER_BIT（互斥模块），这样切换版本不需要先卸载旧的；
+# restore 时一并清除 DEPENDENT_BITS（离开该位就无法单独存在的功能）。
 transition() {
   _tr_mask=$(($1 - 1))
   case $2 in
     apply)
       [ $((_tr_mask & BIT)) -eq 0 ] || return 1
-      [ $((_tr_mask & OTHER_BIT)) -eq 0 ] || return 1
-      _tr_mask=$((_tr_mask | BIT))
+      _tr_mask=$(((_tr_mask & ~OTHER_BIT) | BIT))
       ;;
     restore)
       [ $((_tr_mask & BIT)) -ne 0 ] || return 1
-      _tr_mask=$((_tr_mask ^ BIT))
+      _tr_mask=$(((_tr_mask & ~BIT) & ~DEPENDENT_BITS))
       ;;
     *) return 1 ;;
   esac

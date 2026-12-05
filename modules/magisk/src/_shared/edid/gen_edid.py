@@ -43,7 +43,7 @@ HDR10P_OUI = bytes.fromhex("8b8490")
 AMD_OUI = bytes.fromhex("1a0000")
 
 STATE_COUNT = 1024  # 10 feature bits, see edid_lib.sh
-VIC_EXTRA = {"Standard": (32, 33, 34, 93, 94, 95, 97), "Enhanced": (32, 33, 34, 93, 94, 95, 97)}
+VIC_EXTRA = (32, 33, 34, 93, 94, 95, 97)
 HF_OUI = bytes.fromhex("d85dc4")
 AMD_DP_STANDARD_BLOCK = bytes.fromhex("6f1a0000030b307800608b0473047800")
 VIVID_OUI = bytes.fromhex("037504")
@@ -186,7 +186,10 @@ def ext_block(d, ext_tag):
 
 
 def hdr_eotf(d):
-    b, i, _ = ext_block(d, 6)
+    try:
+        b, i, _ = ext_block(d, 6)
+    except AssertionError:
+        return None
     return d[b * 128 + i + 2]
 
 
@@ -213,15 +216,18 @@ def video_block(d):
 
 
 def vics_for(name):
-    if "DualMode" in name:
-        return ()
-    return VIC_EXTRA["Standard" if "_Standard_" in name else "Enhanced"]
+    return () if "DualMode" in name else VIC_EXTRA
+
+
+def video_vics(d):
+    blk = d[128:256]
+    i, ln = video_block(d)
+    return {v & 0x7F for v in blk[i + 1 : i + 1 + ln]}
 
 
 def patch_video_modes(d, vics):
-    blk = d[128:256]
     i, ln = video_block(d)
-    have = {v & 0x7F for v in blk[i + 1 : i + 1 + ln]}
+    have = video_vics(d)
     add = bytes(v for v in sorted(vics) if v not in have)
     if not add:
         return d
@@ -243,7 +249,7 @@ def color_flags(d):
     try:
         b, i, _ = ext_block(d, 5)
     except AssertionError:
-        return 0
+        return None
     return d[b * 128 + i + 2]
 
 
@@ -259,7 +265,7 @@ def patch_colorimetry(d):
 
 
 def find_amd(d):
-    """The AMD VSDB (tag 3, OUI 00-00-1A) of the first CTA block, if present."""
+    """The first AMD VSDB (tag 3, OUI 00-00-1A) in the CTA blocks, if present."""
     for b in cta_blocks(d):
         blk = d[b * 128 : (b + 1) * 128]
         i = 4
@@ -291,9 +297,7 @@ def patch_cs_eotf(d):
 
 
 def missing_vics(d, vics):
-    blk = d[128:256]
-    i, ln = video_block(d)
-    have = {v & 0x7F for v in blk[i + 1 : i + 1 + ln]}
+    have = video_vics(d)
     return any(v not in have for v in vics)
 
 
@@ -379,11 +383,13 @@ def supported(name, d):
         bits |= 2  # audio can always be copied to DP
         if not has_hdr10plus(d):
             bits |= 4
-        if hdr_eotf(d) & 0x08 == 0:
+        eotf = hdr_eotf(d)
+        if eotf is not None and eotf & 0x08 == 0:
             bits |= 8
         if missing_vics(d, vics_for(name)):
             bits |= 32
-        if color_flags(d) & 0x03 != 0x03:
+        flags = color_flags(d)
+        if flags is not None and flags & 0x03 != 0x03:
             bits |= 64
     if amd and amd[2] >= 9 and cs_eotf(d, amd) & 0x0F != 0x0F:
         bits |= 16
