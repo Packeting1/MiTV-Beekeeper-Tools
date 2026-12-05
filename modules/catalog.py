@@ -92,8 +92,8 @@ def load(root=ROOT):
             other = by_key.get(entry["exclusive"])
             if not other or other["kind"] != "magisk":
                 raise ValueError("unknown exclusive module: " + entry["exclusive"])
-            if other.get("exclusive") != entry["key"]:
-                raise ValueError("exclusive relation must be mutual: " + entry["key"])
+            if other.get("exclusive") != entry["key"] or other is entry:
+                raise ValueError("exclusive relation must be mutual and distinct: " + entry["key"])
     for kind, filename in (("magisk", "module.prop"), ("xposed", "AndroidManifest.xml")):
         actual = {p.parent.name for p in (root / "modules" / kind / "src").glob("*/" + filename)}
         declared = {e["key"] for e in entries if e["kind"] == kind}

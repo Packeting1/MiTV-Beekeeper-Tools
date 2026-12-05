@@ -79,9 +79,9 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | Support DP Video Modes | 使 DP 输入声明 1080p24/25/30、4K24/25/30 等 HDMI 已有的视频模式 |
 | Support DP xvYCC | 使 DP 输入声明 xvYCC601/709 色彩空间 |
 | Support FreeSync/VRR | 给非 FreeSync 的 HDMI EDID 补上 FreeSync 和 HDMI Forum VRR，给 DP Standard 补上 AMD VSDB |
+| Support FreeSync HDR | 让 AMD 显卡把电视识别为支持 FreeSync HDR 直通色彩模式和局部调光（非 FreeSync EDID 需先开启 FreeSync/VRR） |
 | HDR Vivid 2022 | 在 HDMI EDID 中声明 HDR Vivid（2022 版，Length 14）；开启一版会自动关闭另一版 |
 | HDR Vivid 2025 | 在 HDMI EDID 中声明 HDR Vivid（2025 版，Length 27）；开启一版会自动关闭另一版 |
-| Support FreeSync HDR | 让 AMD 显卡把电视识别为支持 FreeSync HDR 直通色彩模式和局部调光 |
 | FreeSync Keep Mode | 开启 FreeSync 或杜比视界信号带有游戏标志时，不再自动切换到游戏图像模式 |
 | [Decorative Light](modules/xposed/src/decorative-light/README.md) | 自定义装饰灯颜色，支持通过 DDP / sACN（如 OpenRGB）网络控制灯光；可选刷入自定义 MCU 固件，让 24 颗灯珠独立控制 |
 

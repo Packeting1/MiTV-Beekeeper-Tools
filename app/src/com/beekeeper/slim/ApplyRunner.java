@@ -44,6 +44,7 @@ final class ApplyRunner extends Part {
     final boolean nhOff = !nhWant && nhCur;
     final List<Group> modOn = new ArrayList<Group>();
     final List<Group> modOff = new ArrayList<Group>();
+    // 顺序沿用 GROUPS：FreeSync/VRR 必须排在 FreeSync HDR 前，后者依赖它补的 AMD VSDB。
     for (Group g : a.GROUPS) {
       if (g.kind == KIND_APK) {
         boolean inst = state(g.pkgs[0]) != MISSING;

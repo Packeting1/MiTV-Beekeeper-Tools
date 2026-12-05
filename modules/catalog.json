@@ -285,6 +285,21 @@
     }
   },
   {
+    "key": "freesync_edid",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_FreeSyncEDID_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_freesyncedid.zip",
+    "ui": {
+      "title": "FreeSync/VRR 声明",
+      "desc": "给非 FreeSync 的 HDMI EDID 补上 FreeSync 和 HDMI Forum VRR，给 DP Standard 补上 AMD VSDB。",
+      "warn": "电视端 FreeSync 未开启时可能出现黑屏或异常，仅建议测试。"
+    }
+  },
+  {
     "key": "cs_eotf",
     "kind": "magisk",
     "archive_prefix": "Beekeeper_CsEotf_v",
@@ -296,7 +311,7 @@
     "ui": {
       "title": "FreeSync HDR 支持",
       "desc": "使 AMD 显卡识别 FreeSync HDR 直通色彩模式和局部调光。",
-      "warn": "Nvidia 显卡无效，仅建议 AMD 显卡用户尝试；若 HDR 颜色或亮度异常，卸载模块即可恢复。"
+      "warn": "非 FreeSync 的 EDID 需先开启 FreeSync/VRR；Nvidia 显卡无效；若 HDR 颜色或亮度异常，卸载模块即可恢复。"
     }
   },
   {
@@ -328,21 +343,6 @@
     }
   },
   {
-    "key": "freesync_edid",
-    "kind": "magisk",
-    "archive_prefix": "Beekeeper_FreeSyncEDID_v",
-    "shared": [
-      "edid_mod",
-      "edid"
-    ],
-    "asset": "mod_freesyncedid.zip",
-    "ui": {
-      "title": "FreeSync/VRR 声明",
-      "desc": "给非 FreeSync 的 HDMI EDID 补上 FreeSync 和 HDMI Forum VRR，给 DP Standard 补上 AMD VSDB。",
-      "warn": "电视端 FreeSync 未开启时可能出现黑屏或异常，仅建议测试。"
-    }
-  },
-  {
     "key": "hdr_vivid_2022",
     "kind": "magisk",
     "exclusive": "hdr_vivid_2025",
@@ -355,7 +355,7 @@
     "ui": {
       "title": "HDR Vivid 2022",
       "desc": "在 HDMI EDID 中声明 HDR Vivid 动态元数据（2022 版）。",
-      "warn": "与 2025 版互斥。"
+      "warn": "与 2025 版互斥，开启本版会自动关闭另一版。"
     }
   },
   {
@@ -371,7 +371,7 @@
     "ui": {
       "title": "HDR Vivid 2025",
       "desc": "在 HDMI EDID 中声明 HDR Vivid 动态元数据（2025 版）。",
-      "warn": "与 2022 版互斥。"
+      "warn": "与 2022 版互斥，开启本版会自动关闭另一版。"
     }
   },
   {
