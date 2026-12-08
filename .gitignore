@@ -3,6 +3,8 @@ app/out/
 app/bundled/
 /dist/
 /pc/MiTvMic/windows/dist/
+/pc/MiTvMic/macos/.build/
+/pc/MiTvMic/macos/dist/
 *.keystore
 *.jks
 *.idsig

@@ -104,7 +104,7 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | VolumeBalanceSwitch | 在快捷设置的声音页新增「音量均衡」开关 |
 | LocalDimmingMemory | 按视频格式分别记忆精密光控档位，可在快捷设置的「专业功能」页开关 |
 | SourceVolumeMemory | 信号源和电视系统分别记住音量，切换时自动恢复，可在快捷设置的「专业功能」页开关 |
-| MicStream | 电视麦克风可在电脑上使用，支持 [Windows/macOS 接收端](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic) ，可在快捷设置的「专业功能」页开关 |
+| MicStream | 电视麦克风可在电脑上使用，支持 [Windows/macOS 接收端](https://github.com/Packeting1/MiTV-Beekeeper-Tools/releases?q=mitvmic)，可在快捷设置的「专业功能」页开关 |
 
 ## 常见问题
 
@@ -152,4 +152,4 @@ python app\build.py
 - [Magisk](https://github.com/topjohnwu/Magisk)（GPL-3.0）、[Vector](https://github.com/JingMatrix/Vector)（GPL-3.0）
 - [VB-CABLE](https://vb-audio.com/Cable/)（VB-Audio）：Windows 版 MiTvMic 使用的虚拟声卡驱动
 - [BlackHole](https://existential.audio/blackhole/)（GPL-3.0）：macOS 版 MiTvMic 使用的虚拟声卡驱动
-- 贡献者：[@Rin010](https://github.com/Rin010)（NoSignalAudioMode、Decorative Light、）、[@Filey-Aaron](https://github.com/Filey-Aaron)（MediaBadge）、酷安 @伏犬（ADB Keeper、4K UI Switch）、[@sghcf](https://github.com/sghcf)（MiTvMic for macOS）
+- 贡献者：[@Rin010](https://github.com/Rin010)（NoSignalAudioMode、Decorative Light）、[@Filey-Aaron](https://github.com/Filey-Aaron)（MediaBadge）、酷安 @伏犬（ADB Keeper、4K UI Switch）、[@sghcf](https://github.com/sghcf)（MiTvMic for macOS）

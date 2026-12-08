@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SRC = ROOT
 # VB-CABLE 官方驱动包，原样内置进 exe（缺驱动时解压并运行原版安装程序）
 VENDOR = ROOT / "vendor" / "VBCABLE_Driver_Pack46.zip"
 DIST = ROOT / "dist"
@@ -61,14 +60,14 @@ def build(arch):
         "/optimize+",
         "/codepage:65001",
         "/out:" + str(out),
-        "/win32manifest:" + str(SRC / "app.manifest"),
-        "/win32icon:" + str(SRC / "MiTvMic.ico"),
-        "/resource:" + str(SRC / "Ui.xaml"),
-        "/resource:" + str(SRC / "Dialog.xaml"),
+        "/win32manifest:" + str(ROOT / "app.manifest"),
+        "/win32icon:" + str(ROOT / "MiTvMic.ico"),
+        "/resource:" + str(ROOT / "Ui.xaml"),
+        "/resource:" + str(ROOT / "Dialog.xaml"),
         "/resource:%s,VBCABLE_Driver_Pack.zip" % VENDOR,
     ]
     args += ["/r:" + ref(n) for n in REFS]
-    args += sorted(str(p) for p in SRC.glob("*.cs"))
+    args += sorted(str(p) for p in ROOT.glob("*.cs"))
 
     r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print((r.stdout or "") + (r.stderr or ""))
