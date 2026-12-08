@@ -24,11 +24,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build universal app (arm64 + x86_64, ad-hoc signed)
         run: bash pc/MiTvMic/macos/build.sh
-      - name: Zip the app
-        working-directory: pc/MiTvMic/macos/dist
-        run: ditto -c -k --keepParent "MiTvMic for Mac.app" MiTvMic-for-Mac.zip
+      - name: Package the dmg
+        run: |
+          brew install create-dmg
+          bash pc/MiTvMic/macos/make_dmg.sh
       - uses: actions/upload-artifact@v7
         with:
           name: MiTvMic-for-Mac
-          path: pc/MiTvMic/macos/dist/MiTvMic-for-Mac.zip
+          path: pc/MiTvMic/macos/dist/MiTvMic-for-Mac.dmg
           if-no-files-found: error
