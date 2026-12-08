@@ -21,15 +21,15 @@ enum MicError: LocalizedError {
         case let .network(operation, code):
             return "\(operation)失败（\(String(cString: strerror(code)))）"
         case let .timeout(operation): return "\(operation)超时"
-        case .disconnect: return "显示器关闭了音频连接"
+        case .disconnect: return "电视关闭了音频连接"
         case .invalidAddress: return "请输入有效的 IPv4 地址"
-        case .noNetwork: return "找不到可扫描的局域网接口，可尝试直接输入显示器 IP"
-        case .invalidHandshake: return "显示器返回了无法识别的握手响应"
-        case .invalidFormat: return "显示器返回了无法使用的音频格式"
-        case .invalidToken: return "显示器返回的配对口令格式有误"
-        case .tokenRejected: return "显示器已拒绝保存的配对口令，请重新配对"
-        case .pairingRejected: return "显示器拒绝了配对，或确认已超时"
-        case .pairingTimeout: return "配对超时。请确认显示器已开启「麦克风推流」"
+        case .noNetwork: return "找不到可扫描的局域网接口，可尝试直接输入电视 IP"
+        case .invalidHandshake: return "电视返回了无法识别的握手响应"
+        case .invalidFormat: return "电视返回了无法使用的音频格式"
+        case .invalidToken: return "电视返回的配对口令格式有误"
+        case .tokenRejected: return "电视已拒绝保存的配对口令，请重新配对"
+        case .pairingRejected: return "电视拒绝了配对，或确认已超时"
+        case .pairingTimeout: return "配对超时。请确认电视已开启「麦克风推流」"
         case let .audio(message): return message
         }
     }
@@ -251,12 +251,12 @@ struct MicProtocol {
             let ready = poll(&event, 1, 90)
             if ready < 0 {
                 if errno == EINTR { continue }
-                throw MicError.network("等待显示器响应", errno)
+                throw MicError.network("等待电视响应", errno)
             }
             if ready == 0 { continue }
             if event.revents & Int16(POLLIN) == 0 {
                 if event.revents & Int16(POLLERR | POLLHUP | POLLNVAL) != 0 {
-                    throw MicError.network("等待显示器响应", ECONNREFUSED)
+                    throw MicError.network("等待电视响应", ECONNREFUSED)
                 }
                 continue
             }
@@ -286,17 +286,17 @@ struct MicProtocol {
         let endpoint = try endpoint(address)
         let connected = Self.withAddress(endpoint) { Darwin.connect(fd, $0, $1) }
         if connected < 0 {
-            guard errno == EINPROGRESS else { throw MicError.network("连接显示器", errno) }
-            try Self.waitFor(fd, Int16(POLLOUT), deadline: Self.now + 3, operation: "连接显示器", control: control)
+            guard errno == EINPROGRESS else { throw MicError.network("连接电视", errno) }
+            try Self.waitFor(fd, Int16(POLLOUT), deadline: Self.now + 3, operation: "连接电视", control: control)
             var socketError: Int32 = 0
             var size = socklen_t(MemoryLayout.size(ofValue: socketError))
             guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &size) == 0 else {
                 throw MicError.network("查询连接", errno)
             }
-            guard socketError == 0 else { throw MicError.network("连接显示器", socketError) }
+            guard socketError == 0 else { throw MicError.network("连接电视", socketError) }
         }
         try Self.writeAll(Data(token.utf8), to: fd, control: control)
-        let tag = try Self.readExactly(4, from: fd, operation: "等待显示器握手", control: control)
+        let tag = try Self.readExactly(4, from: fd, operation: "等待电视握手", control: control)
         if tag == Data("TVNO".utf8) { throw MicError.tokenRejected }
         guard tag == Data("TVMC".utf8) else { throw MicError.invalidHandshake }
         let header = try Self.readExactly(6, from: fd, operation: "读取音频格式", control: control)

@@ -10,7 +10,7 @@ struct PairingStore {
         var errorDescription: String? {
             switch self {
             case .needsPairing:
-                return "无法读取已保存的配对口令。请选择「重新配对」，再在显示器上按「允许」。"
+                return "无法读取已保存的配对口令。请选择「重新配对」，再在电视上按「允许」。"
             case .unavailable:
                 return "当前无法访问 Mac 钥匙串。请确认 Mac 已解锁；如果刚更新过应用，请重新配对。"
             }
@@ -37,6 +37,10 @@ struct PairingStore {
         return ids.contains(id.uuidString)
     }
 
+    func autoReconnectIDs() -> Set<UUID> {
+        Set((defaults.stringArray(forKey: "autoReconnectIDs") ?? []).compactMap { UUID(uuidString: $0) })
+    }
+
     func setAutoReconnect(_ on: Bool, for id: UUID) {
         var ids = Set(defaults.stringArray(forKey: "autoReconnectIDs") ?? [])
         if on { ids.insert(id.uuidString) } else { ids.remove(id.uuidString) }
@@ -61,7 +65,7 @@ struct PairingStore {
     func saveToken(_ token: String, for id: UUID) throws {
         var item = try key(for: id)
         item[kSecValueData as String] = Data(token.utf8)
-        item[kSecAttrLabel as String] = "MiTvMic 显示器配对"
+        item[kSecAttrLabel as String] = "MiTvMic 电视配对"
         try check(SecItemAdd(item as CFDictionary, nil), "保存配对口令")
     }
 

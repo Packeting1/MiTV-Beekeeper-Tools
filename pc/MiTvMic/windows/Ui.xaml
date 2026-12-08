@@ -181,6 +181,50 @@
       </Setter>
     </Style>
 
+    <Style TargetType="Slider">
+      <Setter Property="Height" Value="22"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Slider">
+            <Grid Background="Transparent" SnapsToDevicePixels="True">
+              <Border Height="4" CornerRadius="2" Background="{StaticResource ControlLine}" Margin="8,0"/>
+              <Track x:Name="PART_Track">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                    <RepeatButton.Template>
+                      <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent">
+                          <Border Height="4" CornerRadius="2" Background="{StaticResource AccentButton}" Margin="8,0,0,0"/>
+                        </Grid>
+                      </ControlTemplate>
+                    </RepeatButton.Template>
+                  </RepeatButton>
+                </Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                    <RepeatButton.Template>
+                      <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent"/>
+                      </ControlTemplate>
+                    </RepeatButton.Template>
+                  </RepeatButton>
+                </Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb Width="16" Height="16" Focusable="False">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Ellipse Fill="#FFFFFF" Stroke="{StaticResource AccentButton}" StrokeThickness="2"/>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="Card" TargetType="Border">
       <Setter Property="Background" Value="{StaticResource CardFill}"/>
       <Setter Property="BorderBrush" Value="{StaticResource CardLine}"/>
@@ -493,6 +537,20 @@
               <CheckBox x:Name="TrayBox" Content="在系统托盘显示" Margin="4,0,0,0"
                         ToolTip="后台运行时显示 MiTvMic 托盘图标"/>
             </WrapPanel>
+            <Grid Margin="4,12,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="麦克风增益" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+              <Slider x:Name="GainSlider" Grid.Column="1" Width="160" Margin="14,0,10,0" VerticalAlignment="Center"
+                      Minimum="0" Maximum="3" Value="1" SmallChange="0.05" LargeChange="0.25"
+                      TickFrequency="0.05" IsSnapToTickEnabled="True"
+                      ToolTip="放大或缩小推送到虚拟声卡的音量，默认 1.00×"/>
+              <TextBlock x:Name="GainText" Grid.Column="2" Text="1.00×" Width="44" TextAlignment="Left"
+                         Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+            </Grid>
             <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
               <Button x:Name="CableBtn" Content="安装 VB-CABLE 驱动" Margin="8,0,0,0" Visibility="Collapsed"/>
               <Button x:Name="MicBtn" Content="设为默认麦克风" Margin="8,0,0,0" Visibility="Collapsed"

@@ -10,7 +10,8 @@ mkdir -p "$build_dir" "$release_dir"
 work_dir="$(mktemp -d "$build_dir/package.XXXXXXXX")"
 trap 'rm -rf "$work_dir"' EXIT
 
-# 和 Windows 版共用 AssemblyInfo.cs 的日期版本号；同一天再次发布时第四位写入构建号。
+# 和 Windows 版共用 AssemblyInfo.cs 的版本号（年.月.日，同一天再次发布时追加第四位序号）。
+# 显示版本与 Windows 的 Update.Format 一致：第四位大于 0 时才显示。
 version_file="$project_dir/../windows/AssemblyInfo.cs"
 if [[ ! -f "$version_file" ]]; then
     echo "找不到 Windows 版本文件：$version_file" >&2
@@ -26,6 +27,9 @@ minor=$((10#$minor))
 patch=$((10#$patch))
 revision=$((10#${revision:-0}))
 short_version="$major.$minor.$patch"
+if (( revision > 0 )); then
+    short_version="$short_version.$revision"
+fi
 build_version="$(printf '%s%02d%02d%02d' "$major" "$minor" "$patch" "$revision")"
 
 sdk="$(xcrun --sdk macosx --show-sdk-path)"

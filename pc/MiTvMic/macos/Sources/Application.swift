@@ -1,7 +1,6 @@
 import AppKit
 import Combine
 import CoreServices
-import ServiceManagement
 import SwiftUI
 
 @main
@@ -17,10 +16,10 @@ enum MiTvMicApp {
 @MainActor
 final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private let receiver = ReceiverModel()
-    private let loginItem = SMAppService.mainApp
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private var phaseSubscription: AnyCancellable?
+    private var menuBarSubscription: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let event = NSAppleEventManager.shared().currentAppleEvent
@@ -28,7 +27,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             && event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
                 == DescType(keyAELaunchedAsLogInItem)
         installMainMenu()
-        installStatusItem()
+        // 与 Windows 一致：菜单栏图标默认不显示，在「选择电视」页勾选后才出现。
+        menuBarSubscription = receiver.$showMenuBar.removeDuplicates().sink { [weak self] show in
+            if show { self?.installStatusItem() } else { self?.removeStatusItem() }
+        }
         receiver.startIfEnabled()
         if !loginLaunch { openWindow() }
     }
@@ -40,6 +42,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     func applicationDidBecomeActive(_ notification: Notification) {
         receiver.refreshAudioDevice()
+        receiver.refreshLoginItem()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -54,6 +57,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     private func installStatusItem() {
+        guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu(title: "MiTvMic")
         menu.delegate = self
@@ -67,47 +71,39 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             button?.image = NSImage(systemSymbolName: phase == .receiving ? "mic.fill" : "mic",
                                     accessibilityDescription: "MiTvMic")
             button?.setAccessibilityLabel("MiTvMic")
-            button?.toolTip = "MiTvMic · \(phase.title)"
+            button?.toolTip = "MiTvMic 电视麦克风 · \(phase.title)"
         }
+    }
+
+    private func removeStatusItem() {
+        phaseSubscription = nil
+        if let item = statusItem { NSStatusBar.system.removeStatusItem(item) }
+        statusItem = nil
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         rebuildStatusMenu(menu)
     }
 
+    // 菜单项与 Windows 托盘一致，另加 macOS 惯例的「退出」。
     private func rebuildStatusMenu(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(withTitle: receiver.phase.title, action: nil, keyEquivalent: "").isEnabled = false
         add("打开 MiTvMic", action: #selector(openWindow), to: menu)
-        let receiving = receiver.phase.isStreaming
-        add(receiving ? "停止接收" : "开始接收", action: #selector(toggleReception), to: menu).isEnabled =
-            receiving || (!receiver.busy && receiver.selected != nil)
+        add(receiver.enabled ? "暂停推流" : "恢复推流", action: #selector(toggleStreaming), to: menu)
         menu.addItem(.separator())
-
-        let status = loginItem.status
-        let awaitingApproval = status == .requiresApproval
-        let title = awaitingApproval ? "登录时启动（待允许）" : "登录时启动"
-        add(title, action: #selector(toggleLoginItem), to: menu).state =
-            status == .enabled || awaitingApproval ? .on : .off
-        if awaitingApproval {
-            add("打开登录项设置…", action: #selector(openLoginSettings), to: menu)
-        }
-
-        menu.addItem(.separator())
+        add(receiver.serviceRunning ? "停止后台进程" : "启动后台进程", action: #selector(toggleService), to: menu)
         add("退出 MiTvMic", action: #selector(NSApplication.terminate(_:)), key: "q", to: menu).target = NSApp
     }
 
     @objc private func openWindow() {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: ReceiverView(receiver: receiver)))
-            window.title = "MiTvMic for Mac"
+            window.title = "MiTvMic 电视麦克风"
             window.identifier = NSUserInterfaceItemIdentifier("receiver")
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
-            window.contentMinSize = NSSize(width: 740, height: 476)
-            window.setContentSize(NSSize(width: 824, height: 505))
+            window.setContentSize(NSSize(width: 740, height: 500))
             window.center()
-            window.setFrameAutosaveName("MiTvMicReceiver")
             window.delegate = self
             self.window = window
         }
@@ -116,31 +112,12 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         activate()
     }
 
-    @objc private func toggleReception() {
-        if receiver.phase.isStreaming { receiver.stop() }
-        else { receiver.start() }
+    @objc private func toggleStreaming() {
+        receiver.setEnabled(!receiver.enabled)
     }
 
-    @objc private func toggleLoginItem() {
-        let status = loginItem.status
-        let disabling = status == .enabled || status == .requiresApproval
-        do {
-            if disabling { try loginItem.unregister() }
-            else { try loginItem.register() }
-        } catch {
-            if !disabling && loginItem.status == .requiresApproval { return }
-            let alert = NSAlert()
-            alert.messageText = "无法更改登录时启动"
-            alert.informativeText = error.localizedDescription
-                + "\n\n如果应用仍在下载目录或 dist 目录，请先把它移到「应用程序」文件夹再试。"
-            alert.addButton(withTitle: "好")
-            activate()
-            alert.runModal()
-        }
-    }
-
-    @objc private func openLoginSettings() {
-        SMAppService.openSystemSettingsLoginItems()
+    @objc private func toggleService() {
+        receiver.setServiceRunning(!receiver.serviceRunning)
     }
 
     private func activate() {

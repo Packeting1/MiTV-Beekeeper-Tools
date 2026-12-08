@@ -27,6 +27,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>在局域网中发现显示器并接收其麦克风音频。</string>
+    <string>在局域网中发现电视并接收其麦克风音频。</string>
 </dict>
 </plist>

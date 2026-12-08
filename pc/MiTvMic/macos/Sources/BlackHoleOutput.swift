@@ -42,6 +42,14 @@ struct BlackHoleDevice {
         )
     }
 
+    func isDefaultInput() -> Bool {
+        var current = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var address = Self.property(kAudioHardwarePropertyDefaultInputDevice)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &current)
+        return status == noErr && current == id
+    }
+
     private static func property(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
                                    mElement: kAudioObjectPropertyElementMain)
@@ -111,7 +119,7 @@ final class BlackHoleOutput {
         engine.stop()
     }
 
-    func enqueue(_ pcm: Data, control: SessionControl) throws -> Float {
+    func enqueue(_ pcm: Data, control: SessionControl) throws {
         let deadline = DispatchTime.now() + .seconds(2)
         while slots.wait(timeout: .now() + .milliseconds(100)) == .timedOut {
             try control.check()
@@ -133,14 +141,13 @@ final class BlackHoleOutput {
             throw MicError.audio("无法分配音频缓冲区")
         }
         buffer.frameLength = frames
-        let peak = Self.unpack(pcm, format: sourceFormat, gain: control.gain, frames: Int(frames),
-                               left: channels[0], right: channels[1])
+        Self.unpack(pcm, format: sourceFormat, gain: control.gain, frames: Int(frames),
+                    left: channels[0], right: channels[1])
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [slots] _ in slots.signal() }
         if preroll < 2 {
             preroll += 1
             if preroll == 2 { player.play() }
         }
-        return peak
     }
 
     private func markConfigurationChanged() {
@@ -165,10 +172,9 @@ final class BlackHoleOutput {
     }
 
     private static func unpack(_ data: Data, format: StreamFormat, gain: Float, frames: Int,
-                               left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) -> Float {
+                               left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
         let width = format.bytesPerSample
         let channelCount = format.channels
-        var peak: Float = 0
         data.withUnsafeBytes { storage in
             let pcm = storage.bindMemory(to: UInt8.self)
             func sample(_ offset: Int) -> Float {
@@ -198,9 +204,7 @@ final class BlackHoleOutput {
                 }
                 left[frame] = max(-1, min(1, a * gain))
                 right[frame] = max(-1, min(1, b * gain))
-                peak = max(peak, abs(left[frame]), abs(right[frame]))
             }
         }
-        return peak
     }
 }

@@ -77,6 +77,10 @@ namespace MiTvMic
         readonly TextBox manualBox;
         readonly Button scanBtn, pairBtn, procBtn, cableBtn, wideBtn, micBtn;
         readonly CheckBox autoBox, trayBox;
+        readonly Slider gainSlider;
+        readonly TextBlock gainText;
+        readonly DispatcherTimer gainTimer;
+        bool gainDirty, gainSync;
         readonly ContextMenu pairedMenu = new ContextMenu();
         Row rightRow;
         readonly Ellipse dot;
@@ -126,6 +130,9 @@ namespace MiTvMic
             autoBox = Get<CheckBox>("AutoBox");
             trayBox = Get<CheckBox>("TrayBox");
             trayBox.IsChecked = Config.ShowTray;
+            gainSlider = Get<Slider>("GainSlider");
+            gainText = Get<TextBlock>("GainText");
+            ShowGain(Config.Gain);
             notice = Get<Border>("Notice");
             noticeText = Get<TextBlock>("NoticeText");
             linkText = Get<TextBlock>("LinkText");
@@ -150,6 +157,10 @@ namespace MiTvMic
             procBtn.Click += OnProcClick;
             autoBox.Click += OnAutoClick;
             trayBox.Click += OnTrayClick;
+            gainSlider.ValueChanged += OnGainChanged;
+            gainTimer = new DispatcherTimer();
+            gainTimer.Interval = TimeSpan.FromMilliseconds(300);
+            gainTimer.Tick += delegate { gainTimer.Stop(); SaveGain(); };
             cableBtn.Click += delegate { RunOp(Op.Driver); };
             wideBtn.Click += delegate { RunOp(Op.DisableWide); };
             micBtn.Click += OnSetMic;
@@ -167,7 +178,7 @@ namespace MiTvMic
             pairedList.PreviewMouseRightButtonDown += OnPairedRightDown;
             pairedList.ContextMenuOpening += OnPairedMenuOpening;
             Window.Loaded += OnLoaded;
-            Window.Closing += delegate { closing = true; };
+            Window.Closing += delegate { closing = true; SaveGain(); };
             // 遮罩只挡鼠标，键盘也要挡
             Window.PreviewKeyDown += delegate (object s, System.Windows.Input.KeyEventArgs ke) { if (masked) ke.Handled = true; };
 
@@ -249,6 +260,48 @@ namespace MiTvMic
                 Background.RefreshTray();
             else
                 trayBox.IsChecked = Config.ShowTray;
+        }
+
+        const double GainMin = 0, GainMax = 3;
+
+        static string GainLabel(double gain)
+        {
+            return gain.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "×";
+        }
+
+        // 配置里的值可能被手改成范围外或无法识别，滑块只显示范围内的值
+        void ShowGain(float gain)
+        {
+            double v = float.IsNaN(gain) ? 1 : Math.Max(GainMin, Math.Min(GainMax, gain));
+            gainSlider.Value = v;
+            gainText.Text = GainLabel(v);
+        }
+
+        // 拖动期间只更新文字，停手后再写配置；后台进程每个音频块都会重新读增益
+        void OnGainChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            gainText.Text = GainLabel(e.NewValue);
+            if (gainSync) return;
+            gainDirty = true;
+            gainTimer.Stop();
+            gainTimer.Start();
+        }
+
+        void SaveGain()
+        {
+            if (!gainDirty) return;
+            string text = gainSlider.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            if (Write(delegate { Config.Set("gain", text); })) gainDirty = false;
+        }
+
+        void SyncGain()
+        {
+            if (gainDirty || gainSlider.IsMouseCaptureWithin || gainSlider.IsKeyboardFocusWithin) return;
+            float gain = Config.Gain;
+            if (Math.Abs(gain - gainSlider.Value) < 0.001) return;
+            gainSync = true;
+            try { ShowGain(gain); }
+            finally { gainSync = false; }
         }
 
         void OnProcClick(object sender, RoutedEventArgs e)
@@ -512,6 +565,7 @@ namespace MiTvMic
 
             linkText.Text = LinkLine(s);
             linkText.Visibility = Show(linkText.Text.Length > 0);
+            SyncGain();
             aboutText.Text = "当前版本：" + Update.Format(Update.Current);
             UpdateButtons();
             CheckSwitch(s);
