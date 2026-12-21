@@ -80,7 +80,7 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | Support DP xvYCC | 使 DP 输入声明 xvYCC601/709 色彩空间 |
 | Support FreeSync/VRR | 使非 FreeSync 的 HDMI 声明 FreeSync 和 HDMI Forum VRR 和 DP 标准声明 AMD VSDB |
 | Support FreeSync HDR | 使 AMD 显卡识别 FreeSync HDR 直通色彩模式和局部调光 |
-| Support HDR10 Peak 1600 | 把 HDMI 和 DP 输入声明的 HDR10 最大亮度从 1015 提高到 1600 nits，与杜比视界一致 |
+| Support HDR10 Peak 1600 | 把 HDMI 和 DP 输入声明的 HDR10 最大亮度从 1015 提高到 1600 nits |
 | HDR Vivid 2022 | 使 HDMI 输入声明 HDR Vivid（2022 版） |
 | HDR Vivid 2025 | 使 HDMI 输入声明 HDR Vivid（2025 版） |
 | FreeSync Keep Mode | 开启 FreeSync 或杜比视界信号带有游戏标志时，不再自动切换到游戏图像模式 |
@@ -96,7 +96,7 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | HomeRef | 默认桌面不是系统桌面时，使系统的返回桌面判断和跳转指向当前默认桌面 |
 | InstallUnlock | 解除小米包安装器依据云端黑名单对部分应用的安装拦截 |
 | NoSignalAudioMode | 信号源在无信号倒计时结束后进入音响模式，信号恢复时自动亮屏 |
-| SourceAlertDismiss | 输入源接入提醒弹窗出现 5 秒后自动收起，不再常驻画面 |
+| SourceAlertDismiss | 输入源接入弹窗提醒出现 5 秒后自动收起，不再常驻显示 |
 | MoreDisplaySettings | 快捷设置的图像页新增「更多图像设置」入口 |
 | GameMenu | 游戏设置条的功能项合并到快捷设置中的「游戏」页，并新增 FPS 计数器、计时器、秒表 |
 | DolbyVisionTitle | 在杜比视界模式时，快捷设置的信号类型显示 Dolby Vision |
@@ -154,4 +154,4 @@ python app\build.py
 - [Magisk](https://github.com/topjohnwu/Magisk)（GPL-3.0）、[Vector](https://github.com/JingMatrix/Vector)（GPL-3.0）
 - [VB-CABLE](https://vb-audio.com/Cable/)（VB-Audio）：Windows 版 MiTvMic 使用的虚拟声卡驱动
 - [BlackHole](https://existential.audio/blackhole/)（GPL-3.0）：macOS 版 MiTvMic 使用的虚拟声卡驱动
-- 贡献者：[@Rin010](https://github.com/Rin010)（NoSignalAudioMode、Decorative Light）、[@Filey-Aaron](https://github.com/Filey-Aaron)（MediaBadge）、酷安 @伏犬（ADB Keeper、4K UI Switch）、[@sghcf](https://github.com/sghcf)（MiTvMic for macOS）
+- 贡献者：[@Rin010](https://github.com/Rin010)（NoSignalAudioMode、Decorative Light）、[@Filey-Aaron](https://github.com/Filey-Aaron)（MediaBadge）、酷安 @伏犬（ADB Keeper、4K UI Switch）、[@sghcf](https://github.com/sghcf)（MiTvMic for macOS）、[@QQQtsamle](https://github.com/QQQtsamle)（SourceAlertDismiss）

@@ -51,8 +51,8 @@
     "kind": "xposed",
     "asset": "apk_sourcealertdismiss.apk",
     "ui": {
-      "title": "输入源提醒自动收起",
-      "desc": "输入源接入提醒弹窗出现 5 秒后自动收起，不再常驻画面。"
+      "title": "输入源弹窗自动收起",
+      "desc": "输入源接入弹窗提醒出现 5 秒后自动收起，不再常驻显示。"
     }
   },
   {
@@ -364,8 +364,7 @@
     "asset": "mod_hdrpeak.zip",
     "ui": {
       "title": "HDR10 峰值亮度 1600",
-      "desc": "把 HDMI 和 DP 输入声明的 HDR10 最大亮度从 1015 提高到 1600 nits，与杜比视界一致。",
-      "warn": "电视实际峰值低于声明值时，高光可能被压平或偏亮，可在 Windows 的 HDR 校准里核对。"
+      "desc": "把 HDMI 和 DP 输入声明的 HDR10 最大亮度从 1015 提高到 1600 nits。"
     }
   },
   {
