@@ -1,6 +1,6 @@
 id=beekeeper_dp_video_modes
 name=Support DP Video Modes
-version=2026.12.5
-versionCode=20261205
+version=2026.12.9
+versionCode=20261209
 author=酷安@pkkka
 description=Adds 1080p24/25/30 and 4K24/25/30 (and 4K60) to the DisplayPort EDIDs.

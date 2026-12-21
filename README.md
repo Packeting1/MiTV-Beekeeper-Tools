@@ -80,6 +80,7 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | Support DP xvYCC | 使 DP 输入声明 xvYCC601/709 色彩空间 |
 | Support FreeSync/VRR | 使非 FreeSync 的 HDMI 声明 FreeSync 和 HDMI Forum VRR 和 DP 标准声明 AMD VSDB |
 | Support FreeSync HDR | 使 AMD 显卡识别 FreeSync HDR 直通色彩模式和局部调光 |
+| Support HDR10 Peak 1600 | 把 HDMI 和 DP 输入声明的 HDR10 最大亮度从 1015 提高到 1600 nits，与杜比视界一致 |
 | HDR Vivid 2022 | 使 HDMI 输入声明 HDR Vivid（2022 版） |
 | HDR Vivid 2025 | 使 HDMI 输入声明 HDR Vivid（2025 版） |
 | FreeSync Keep Mode | 开启 FreeSync 或杜比视界信号带有游戏标志时，不再自动切换到游戏图像模式 |

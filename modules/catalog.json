@@ -322,7 +322,7 @@
     "ui": {
       "title": "FreeSync HDR 支持",
       "desc": "使 AMD 显卡识别 FreeSync HDR 直通色彩模式和局部调光。",
-      "warn": "电视端需先开启 FreeSync；Nvidia 显卡无效。"
+      "warn": "电视端需先开启 FreeSync；Nvidia 显卡无效。若开启 AMD 驱动的「FreeSync 色彩准确度」后 HDR 发灰或检测不到 HDR，请关闭该选项（多款显示器和电视都有这个问题）。"
     }
   },
   {
@@ -351,6 +351,21 @@
     "ui": {
       "title": "DP xvYCC 色彩",
       "desc": "使 DP 输入声明 xvYCC601/709 色彩空间。"
+    }
+  },
+  {
+    "key": "hdr_peak_edid",
+    "kind": "magisk",
+    "archive_prefix": "Beekeeper_HDRPeak_v",
+    "shared": [
+      "edid_mod",
+      "edid"
+    ],
+    "asset": "mod_hdrpeak.zip",
+    "ui": {
+      "title": "HDR10 峰值亮度 1600",
+      "desc": "把 HDMI 和 DP 输入声明的 HDR10 最大亮度从 1015 提高到 1600 nits，与杜比视界一致。",
+      "warn": "电视实际峰值低于声明值时，高光可能被压平或偏亮，可在 Windows 的 HDR 校准里核对。"
     }
   },
   {

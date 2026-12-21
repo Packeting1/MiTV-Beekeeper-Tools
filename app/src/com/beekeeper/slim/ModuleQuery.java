@@ -159,17 +159,18 @@ final class ModuleQuery extends Part {
         + "[ \"$L\" ="
         + " 282d2ad2991845cd79660bb13111cba1da82e8116f1519e2b395606b27eb6dcf ]"
         + " && echo \"F:beekeeper_ldm_fix\"\n"
-        // DP Enhanced 能带上 LLDV / 音频 / HDR10+ / HLG / cs_eotf / 视频模式 / xvYCC 的全部组合；
+        // DP Enhanced 能带上 LLDV / 音频 / HDR10+ / HLG / cs_eotf / 视频模式 / xvYCC / 峰值亮度 的全部组合；
         // 只有 FreeSync/VRR 和 HDR Vivid 要看 HDMI Enhanced
         + "DP=/vendor/tvconfig/bsp/common/EDID_BIN/GPro_DP_Enhanced_ver6.0.bin\n"
         + "od -An -v -tx1 \"$DP\" 2>/dev/null | tr -d ' \\n' > \"$CD/dp_edid\"\n"
         + "grep -qi eb0146d0004d0a9f \"$CD/dp_edid\" && echo \"F:beekeeper_dv_edid\"\n"
         + "grep -qi 0f7f073d07c0 \"$CD/dp_edid\" && echo \"F:beekeeper_dp_audio\"\n"
         + "grep -qi e5018b8490 \"$CD/dp_edid\" && echo \"F:beekeeper_hdr10plus_edid\"\n"
-        + "grep -qi 0d018b7302 \"$CD/dp_edid\" && echo \"F:beekeeper_hlg_edid\"\n"
+        + "grep -qiE '0d01..7302' \"$CD/dp_edid\" && echo \"F:beekeeper_hlg_edid\"\n"
         + "grep -qi 1a0000030b30a0006f \"$CD/dp_edid\" && echo \"F:beekeeper_cs_eotf\"\n"
         + "grep -qi 5d5e5f \"$CD/dp_edid\" && echo \"F:beekeeper_dp_video_modes\"\n"
         + "grep -qi e305c300 \"$CD/dp_edid\" && echo \"F:beekeeper_dp_colorimetry\"\n"
+        + "grep -qiE '(05|0d)01a07302' \"$CD/dp_edid\" && echo \"F:beekeeper_hdr_peak_edid\"\n"
         + "HE=/vendor/tvconfig/bsp/common/EDID_BIN/GPro_HDMI1_Enhanced_ver6.0.bin\n"
         + "od -An -v -tx1 \"$HE\" 2>/dev/null | tr -d ' \\n' > \"$CD/hdmi_edid\"\n"
         + "grep -qi 1a0000030b30a0 \"$CD/hdmi_edid\" && echo \"F:beekeeper_freesync_edid\"\n"

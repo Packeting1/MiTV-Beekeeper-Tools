@@ -1,0 +1,6 @@
+id=beekeeper_hdr_peak_edid
+name=HDR10 Peak 1600
+version=2026.12.9
+versionCode=20261209
+author=酷安@pkkka
+description=Raises the HDR10 maximum luminance in the HDMI and DP EDIDs from 1015 to 1600 nits, the peak of the Dolby Vision block.

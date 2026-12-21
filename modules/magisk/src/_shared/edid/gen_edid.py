@@ -16,13 +16,16 @@ patches below can add each of them independently:
   x = DP xvYCC        DP: add xvYCC601/709 to the Colorimetry block.
   f = FreeSync/VRR    HDMI non-FreeSync: add the AMD VSDB + HDMI Forum VRR.
                       DP Standard: add an AMD VSDB (48-120 Hz).
+  m = HDR10 peak      All files: raise the HDR Static Metadata max luminance from 1015 to the
+                      1600 nits of the Dolby VSVDB (max CV 139 -> 160).
   v22 = HDR Vivid 2022  HDMI: insert the 2022 VS-VDB (length 14).
   v25 = HDR Vivid 2025  HDMI: insert the 2025 VS-VDB (length 27).
 
 States are numbered by a feature bitmask (files are s<mask>_<name>):
   bit0 LLDV, bit1 DP audio, bit2 DP HDR10+, bit3 DP HLG, bit4 cs_eotf,
   bit5 DP video modes, bit6 DP xvYCC, bit7 FreeSync/VRR,
-  bit8 HDR Vivid 2022, bit9 HDR Vivid 2025 (8 and 9 are mutually exclusive).
+  bit8 HDR Vivid 2022, bit9 HDR Vivid 2025 (8 and 9 are mutually exclusive),
+  bit10 HDR10 peak luminance.
 Each Magisk module moves files by toggling its own bit, see edid_lib.sh.
 
 The old LLDV module wrote LLDV+HDR10+ into the DP EDIDs.  That content is exactly s5
@@ -38,11 +41,13 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 
 DV_HDR = bytes([0xEB, 0x01, 0x46, 0xD0, 0x00])
 DV_BLOCK = bytes.fromhex("eb0146d0004d0a9f5898aa5c")
+# 50 * 2^(160/32) = 1600 nits; the Dolby VSVDB target max (v2 index 19, PQ 3290) is 1604.7 nits
+PEAK_CV = 0xA0
 HDR10P_BLOCK = bytes.fromhex("e5018b849001")
 HDR10P_OUI = bytes.fromhex("8b8490")
 AMD_OUI = bytes.fromhex("1a0000")
 
-STATE_COUNT = 1024  # 10 feature bits, see edid_lib.sh
+STATE_COUNT = 2048  # 11 feature bits, see edid_lib.sh
 VIC_EXTRA = (32, 33, 34, 93, 94, 95, 97)
 HF_OUI = bytes.fromhex("d85dc4")
 AMD_DP_STANDARD_BLOCK = bytes.fromhex("6f1a0000030b307800608b0473047800")
@@ -198,6 +203,24 @@ def patch_hlg(d):
     b, i, _ = ext_block(d, 6)
     assert d[b * 128 + i + 2] & 0x08 == 0, "HLG is already advertised"
     d[b * 128 + i + 2] |= 0x08
+    blk = d[b * 128 : (b + 1) * 128]
+    fix_sum(blk)
+    d[b * 128 : (b + 1) * 128] = blk
+    return bytes(d)
+
+
+def hdr_peak(d):
+    try:
+        b, i, ln = ext_block(d, 6)
+    except AssertionError:
+        return None
+    return d[b * 128 + i + 4] if ln >= 4 else None
+
+
+def patch_peak(d):
+    d = bytearray(d)
+    b, i, _ = ext_block(d, 6)
+    d[b * 128 + i + 4] = PEAK_CV
     blk = d[b * 128 : (b + 1) * 128]
     fix_sum(blk)
     d[b * 128 : (b + 1) * 128] = blk
@@ -399,6 +422,9 @@ def supported(name, d):
         bits |= 128
     if name.startswith("GPro_HDMI") and "Standard" not in name and not has_vivid(d):
         bits |= 256 | 512
+    peak = hdr_peak(d)
+    if peak is not None and peak != PEAK_CV:
+        bits |= 1024
     return bits
 
 
@@ -424,6 +450,8 @@ def build_state(d, mask, name, sads, amd_blocks):
         x = patch_hdr_vivid(x, VIVID_2022)
     elif mask & 512:
         x = patch_hdr_vivid(x, VIVID_2025)
+    if mask & 1024:
+        x = patch_peak(x)
     return x
 
 

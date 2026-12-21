@@ -1,6 +1,6 @@
 id=beekeeper_freesync_edid
 name=Support FreeSync/VRR
-version=2026.12.5
-versionCode=20261205
+version=2026.12.9
+versionCode=20261209
 author=酷安@pkkka
 description=Adds FreeSync/VRR declarations to the non-FreeSync HDMI EDIDs and an AMD VSDB to the DP Standard EDID.
