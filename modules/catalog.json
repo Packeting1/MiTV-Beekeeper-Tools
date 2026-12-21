@@ -47,6 +47,15 @@
     }
   },
   {
+    "key": "source-alert-dismiss",
+    "kind": "xposed",
+    "asset": "apk_sourcealertdismiss.apk",
+    "ui": {
+      "title": "输入源提醒自动收起",
+      "desc": "输入源接入提醒弹窗出现 5 秒后自动收起，不再常驻画面。"
+    }
+  },
+  {
     "key": "cast-pip",
     "kind": "xposed",
     "asset": "apk_castpip.apk",

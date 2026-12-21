@@ -95,6 +95,7 @@ adb install -r MiTV-Beekeeper-Tools-vX.Y.Z.apk
 | HomeRef | 默认桌面不是系统桌面时，使系统的返回桌面判断和跳转指向当前默认桌面 |
 | InstallUnlock | 解除小米包安装器依据云端黑名单对部分应用的安装拦截 |
 | NoSignalAudioMode | 信号源在无信号倒计时结束后进入音响模式，信号恢复时自动亮屏 |
+| SourceAlertDismiss | 输入源接入提醒弹窗出现 5 秒后自动收起，不再常驻画面 |
 | MoreDisplaySettings | 快捷设置的图像页新增「更多图像设置」入口 |
 | GameMenu | 游戏设置条的功能项合并到快捷设置中的「游戏」页，并新增 FPS 计数器、计时器、秒表 |
 | DolbyVisionTitle | 在杜比视界模式时，快捷设置的信号类型显示 Dolby Vision |
