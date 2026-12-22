@@ -25,6 +25,7 @@ namespace MiTvMic
     {
         public string Id;
         public string Name;
+        public string Adapter;
         public int Sound;       // 声音设置里的状态：1 启用 / 2 禁用
         public Pnp Pnp;
 
@@ -60,7 +61,7 @@ namespace MiTvMic
     sealed class Card
     {
         public CardState State;
-        public int WaveIndex = -2;      // Ready 时：要打开的 winmm 设备号
+        public string EndpointId = "";  // Ready 时：MMDevice 渲染端点 ID；空表示系统默认播放端
         public string WaveName = "";
         public bool WaveIsWide;
         public bool WideEnabled;        // 声音设置里还启用着 16 声道端，「禁用多余的虚拟声卡」才有意义
@@ -68,16 +69,6 @@ namespace MiTvMic
         public bool Ready
         {
             get { return State == CardState.Ready; }
-        }
-
-        // winmm 的名字被截成 31 个字符，去掉后面那截括号
-        public string ShortName
-        {
-            get
-            {
-                int i = WaveName.IndexOf(" (", StringComparison.Ordinal);
-                return i > 0 ? WaveName.Substring(0, i) : WaveName;
-            }
         }
 
         // 声卡不可用时该怎么办（Ready 时为空）
@@ -108,13 +99,14 @@ namespace MiTvMic
     }
 
     // 虚拟声卡的状态判定：
-    // - winmm 只列出声音设置中已启用的端点，被 pnputil 禁用的端点仍会列出，
-    //   MMDevices 的 DeviceState 也不变，因此是否可用以设备管理器状态为准
-    // - 刚安装驱动时播放端处于「未激活」：注册表状态为 1，winmm 不可见，需等待数分钟或重启
+    // - 直接读取 MMDevices 端点并保存稳定的端点 ID，不再依赖会随设备顺序变化的 winmm 数字设备号。
+    // - 被 pnputil 禁用的端点仍会保留 DeviceState，因此是否可用以设备管理器状态为准。
+    // - 刚安装驱动时播放端处于「未激活」：注册表状态为 1，但设备节点尚未启动，需等待数分钟或重启。
     static class Cards
     {
         const string RenderKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render";
         const string PkeyDevice = "{a45c254e-df1c-4efd-8020-67d146a850e0}";
+        const string PkeyAdapter = "{b3f8fa53-0004-438e-9003-51a46e139bfc}";
 
         [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
         static extern int CM_Locate_DevNodeW(out int devInst, string deviceId, int flags);
@@ -191,6 +183,7 @@ namespace MiTvMic
                             Endpoint e = new Endpoint();
                             e.Id = id;
                             e.Name = name;
+                            e.Adapter = Str(props, PkeyAdapter + ",6");
                             e.Sound = s;
                             list.Add(e);
                         }
@@ -205,23 +198,12 @@ namespace MiTvMic
             List<Endpoint> list = new List<Endpoint>();
             foreach (Endpoint e in ReadAll())
             {
-                if (e.Name.IndexOf(device, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (e.Name.IndexOf(device, StringComparison.OrdinalIgnoreCase) < 0
+                    && e.Adapter.IndexOf(device, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 e.Pnp = PnpOf(e.PnpId);
                 if (e.Pnp != Pnp.Absent) list.Add(e);
             }
             return list;
-        }
-
-        // winmm 名字被截到 31 个字符，按前缀对应，多个匹配取最长的
-        static Endpoint EndpointOf(List<Endpoint> eps, string waveName)
-        {
-            Endpoint best = null;
-            foreach (Endpoint e in eps)
-            {
-                if (!waveName.StartsWith(e.Name, StringComparison.OrdinalIgnoreCase)) continue;
-                if (best == null || e.Name.Length > best.Name.Length) best = e;
-            }
-            return best;
         }
 
         public static Card Probe(string device)
@@ -230,7 +212,6 @@ namespace MiTvMic
             if (device.Equals("default", StringComparison.OrdinalIgnoreCase))
             {
                 card.State = CardState.Ready;
-                card.WaveIndex = WaveOut.Mapper;
                 card.WaveName = "系统默认设备";
                 return card;
             }
@@ -241,25 +222,26 @@ namespace MiTvMic
                 if (e.Wide && e.Shown) card.WideEnabled = true;
             }
 
-            // 候选：winmm 里有且设备管理器里在运行的；优先立体声，16 声道端垫底
+            // 候选：声音设置已启用且设备节点在运行；优先精确匹配，其次非 16 声道端。
+            Endpoint best = null;
             int bestRank = int.MaxValue;
-            foreach (WaveOut.Dev d in WaveOut.Devices())
+            foreach (Endpoint e in eps)
             {
-                if (d.Name.IndexOf(device, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                Endpoint e = EndpointOf(eps, d.Name);
-                if (e != null && !e.Usable) continue;
-                bool wide = e != null ? e.Wide : IsWide(d.Name);
-                bool exact = d.Name.Equals(device, StringComparison.OrdinalIgnoreCase)
-                    || (e != null && e.Name.Equals(device, StringComparison.OrdinalIgnoreCase));
-                int rank = exact ? 0 : wide ? 2 : 1;
+                if (!e.Usable) continue;
+                bool exact = e.Name.Equals(device, StringComparison.OrdinalIgnoreCase);
+                int rank = exact ? 0 : e.Wide ? 2 : 1;
                 if (rank >= bestRank) continue;
                 bestRank = rank;
-                card.State = CardState.Ready;
-                card.WaveIndex = d.Index;
-                card.WaveName = d.Name;
-                card.WaveIsWide = wide;
+                best = e;
             }
-            if (card.Ready) return card;
+            if (best != null)
+            {
+                card.State = CardState.Ready;
+                card.EndpointId = best.RenderId;
+                card.WaveName = best.Name;
+                card.WaveIsWide = best.Wide;
+                return card;
+            }
 
             if (eps.Count == 0)
             {
@@ -278,14 +260,13 @@ namespace MiTvMic
         public static List<string> Describe()
         {
             List<string> lines = new List<string>();
-            lines.Add("--- winmm 播放端 ---");
-            foreach (WaveOut.Dev d in WaveOut.Devices()) lines.Add(d.Index + "  " + d.Name);
-            lines.Add("--- 注册表里的播放端（设备管理器状态 / 声音设置状态）---");
+            lines.Add("--- 播放端（设备管理器状态 / 声音设置状态 / MMDevice 端点 ID）---");
             foreach (Endpoint e in ReadAll())
             {
                 e.Pnp = PnpOf(e.PnpId);
                 if (e.Pnp == Pnp.Absent) continue;
-                lines.Add(PnpText(e.Pnp) + " / " + (e.Sound == 1 ? "已启用" : "已禁用") + "  " + e.Name);
+                lines.Add(PnpText(e.Pnp) + " / " + (e.Sound == 1 ? "已启用" : "已禁用") + "  "
+                    + e.Name + " / " + e.Adapter + "  " + e.RenderId);
             }
             return lines;
         }

@@ -1,24 +1,19 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 
 namespace MiTvMic
 {
+    // 固定按 MMDevice 端点 ID 打开播放端，避免设备顺序变化导致 WinMM 数字设备号错位。
     sealed class WaveOut : IDisposable
     {
-        public const int Mapper = -1;
+        const int Render = 0;
+        const int Console = 0;
+        const int ClsctxAll = 23;
+        const uint AutoConvertPcm = 0x88000000; // AUTOCONVERTPCM | SRC_DEFAULT_QUALITY
+        const long BufferDuration = 1000000;  // 100 ms, unit: 100 ns
 
-        public sealed class Dev
-        {
-            public int Index;
-            public string Name;
-        }
-
-        const int Buffers = 6;
-        const uint WhdrDone = 1;
-
-        [StructLayout(LayoutKind.Sequential)]
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
         struct WaveFormatEx
         {
             public ushort wFormatTag, nChannels;
@@ -27,112 +22,228 @@ namespace MiTvMic
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        struct WaveHdr
+        struct PropertyKey
         {
-            public IntPtr lpData;
-            public uint dwBufferLength, dwBytesRecorded;
-            public IntPtr dwUser;
-            public uint dwFlags, dwLoops;
-            public IntPtr lpNext, reserved;
+            public Guid FormatId;
+            public uint PropertyId;
         }
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-        struct WaveOutCaps
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
+        struct PropVariant
         {
-            public ushort mid, pid;
-            public uint ver;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-            public string name;
-            public uint formats;
-            public ushort channels, reserved;
-            public uint support;
+            [FieldOffset(0)] public ushort ValueType;
+            [FieldOffset(8)] public IntPtr Pointer;
         }
 
-        [DllImport("winmm.dll")] static extern int waveOutOpen(out IntPtr h, int id, ref WaveFormatEx f, IntPtr cb, IntPtr inst, int flags);
-        [DllImport("winmm.dll")] static extern int waveOutClose(IntPtr h);
-        [DllImport("winmm.dll")] static extern int waveOutReset(IntPtr h);
-        [DllImport("winmm.dll")] static extern int waveOutPrepareHeader(IntPtr h, IntPtr hdr, int size);
-        [DllImport("winmm.dll")] static extern int waveOutUnprepareHeader(IntPtr h, IntPtr hdr, int size);
-        [DllImport("winmm.dll")] static extern int waveOutWrite(IntPtr h, IntPtr hdr, int size);
-        [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
-        [DllImport("winmm.dll", CharSet = CharSet.Auto)] static extern int waveOutGetDevCaps(IntPtr id, out WaveOutCaps c, int size);
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+        class MMDeviceEnumeratorCom { }
 
-        static readonly int HdrSize = Marshal.SizeOf(typeof(WaveHdr));
-        static readonly int FlagsOffset = (int)Marshal.OffsetOf(typeof(WaveHdr), "dwFlags");
-
-        // winmm 只列已启用的播放端，名字最多 31 个字符（被截断）
-        public static List<Dev> Devices()
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceEnumerator
         {
-            List<Dev> list = new List<Dev>();
-            int n = waveOutGetNumDevs();
-            for (int i = 0; i < n; i++)
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+            [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+            [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+        }
+
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDevice
+        {
+            [PreserveSig] int Activate(ref Guid iid, int clsContext, IntPtr activationParams,
+                [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+            [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        }
+
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out uint count);
+            [PreserveSig] int GetAt(uint index, out PropertyKey key);
+            [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+        }
+
+        [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioClient
+        {
+            [PreserveSig] int Initialize(int shareMode, uint streamFlags, long bufferDuration,
+                long periodicity, ref WaveFormatEx format, IntPtr sessionGuid);
+            [PreserveSig] int GetBufferSize(out uint frames);
+            [PreserveSig] int GetStreamLatency(out long latency);
+            [PreserveSig] int GetCurrentPadding(out uint frames);
+            [PreserveSig] int IsFormatSupported(int shareMode, ref WaveFormatEx format, out IntPtr closestMatch);
+            [PreserveSig] int GetMixFormat(out IntPtr format);
+            [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
+            [PreserveSig] int Start();
+            [PreserveSig] int Stop();
+            [PreserveSig] int Reset();
+            [PreserveSig] int SetEventHandle(IntPtr eventHandle);
+            [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+        }
+
+        [ComImport, Guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioRenderClient
+        {
+            [PreserveSig] int GetBuffer(uint frames, out IntPtr data);
+            [PreserveSig] int ReleaseBuffer(uint frames, uint flags);
+        }
+
+        [DllImport("ole32.dll")]
+        static extern int PropVariantClear(ref PropVariant value);
+
+        static readonly PropertyKey DeviceFriendlyName = new PropertyKey
+        {
+            FormatId = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"),
+            PropertyId = 14
+        };
+
+        IAudioClient client;
+        IAudioRenderClient render;
+        readonly int blockAlign;
+        readonly uint bufferFrames;
+        bool started;
+
+        public readonly string EndpointId;
+        public readonly string EndpointName;
+
+        static IOException Error(string action, int result)
+        {
+            Exception e = Marshal.GetExceptionForHR(result);
+            string message = e != null && !string.IsNullOrEmpty(e.Message)
+                ? e.Message
+                : "0x" + result.ToString("X8");
+            return new IOException(action + "失败：" + message);
+        }
+
+        static string FriendlyName(IMMDevice device)
+        {
+            IPropertyStore store = null;
+            try
             {
-                WaveOutCaps c;
-                if (waveOutGetDevCaps((IntPtr)i, out c, Marshal.SizeOf(typeof(WaveOutCaps))) != 0) continue;
-                if (string.IsNullOrEmpty(c.name)) continue;
-                Dev d = new Dev();
-                d.Index = i;
-                d.Name = c.name;
-                list.Add(d);
+                int hr = device.OpenPropertyStore(0, out store);
+                if (hr != 0 || store == null) return "";
+                PropertyKey key = DeviceFriendlyName;
+                PropVariant value;
+                hr = store.GetValue(ref key, out value);
+                if (hr != 0) return "";
+                try
+                {
+                    return value.ValueType == 31 && value.Pointer != IntPtr.Zero
+                        ? Marshal.PtrToStringUni(value.Pointer) ?? ""
+                        : "";
+                }
+                finally
+                {
+                    PropVariantClear(ref value);
+                }
             }
-            return list;
-        }
-
-        IntPtr handle;
-        readonly IntPtr[] hdrs = new IntPtr[Buffers];
-        readonly IntPtr[] data = new IntPtr[Buffers];
-        readonly int bufSize;
-        int next;
-
-        public WaveOut(int device, int rate, int channels, int bits)
-        {
-            WaveFormatEx f = new WaveFormatEx();
-            f.wFormatTag = 1;
-            f.nChannels = (ushort)channels;
-            f.nSamplesPerSec = (uint)rate;
-            f.wBitsPerSample = (ushort)bits;
-            f.nBlockAlign = (ushort)(channels * bits / 8);
-            f.nAvgBytesPerSec = (uint)(rate * f.nBlockAlign);
-            int rc = waveOutOpen(out handle, device, ref f, IntPtr.Zero, IntPtr.Zero, 0);
-            if (rc != 0) throw new IOException("waveOutOpen 失败：" + rc);
-            bufSize = rate / 50 * f.nBlockAlign;
-            for (int i = 0; i < Buffers; i++)
+            finally
             {
-                data[i] = Marshal.AllocHGlobal(bufSize);
-                hdrs[i] = Marshal.AllocHGlobal(HdrSize);
-                WaveHdr h = new WaveHdr();
-                h.lpData = data[i];
-                h.dwBufferLength = (uint)bufSize;
-                Marshal.StructureToPtr(h, hdrs[i], false);
-                waveOutPrepareHeader(handle, hdrs[i], HdrSize);
-                // 标成「已播完」，第一轮写入才不会被当成缓冲全满
-                Marshal.WriteInt32(hdrs[i], FlagsOffset, Marshal.ReadInt32(hdrs[i], FlagsOffset) | (int)WhdrDone);
+                if (store != null) Marshal.ReleaseComObject(store);
             }
         }
 
-        public void Write(byte[] b)
+        public WaveOut(string endpointId, int rate, int channels, int bits)
         {
-            IntPtr hdr = hdrs[next];
-            // 缓冲全满说明声卡消费慢于网络，丢掉这块以免延迟越积越大
-            if ((Marshal.ReadInt32(hdr, FlagsOffset) & WhdrDone) == 0) return;
-            Marshal.Copy(b, 0, data[next], Math.Min(b.Length, bufSize));
-            int rc = waveOutWrite(handle, hdr, HdrSize);
-            if (rc != 0) throw new IOException("waveOutWrite 失败：" + rc);
-            next = (next + 1) % Buffers;
+            if (rate <= 0 || channels <= 0 || bits <= 0 || bits % 8 != 0)
+                throw new IOException("无效的音频格式：" + rate + " Hz " + channels + " 声道 " + bits + " 位");
+
+            IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            IMMDevice device = null;
+            try
+            {
+                int hr;
+                if (string.IsNullOrEmpty(endpointId))
+                    hr = enumerator.GetDefaultAudioEndpoint(Render, Console, out device);
+                else
+                    hr = enumerator.GetDevice(endpointId, out device);
+                if (hr != 0 || device == null) throw Error("打开播放端点", hr);
+
+                string actualId;
+                hr = device.GetId(out actualId);
+                if (hr != 0) throw Error("读取播放端点 ID", hr);
+                EndpointId = actualId;
+                EndpointName = FriendlyName(device);
+                if (EndpointName.Length == 0) EndpointName = actualId;
+
+                Guid clientId = typeof(IAudioClient).GUID;
+                object clientObject;
+                hr = device.Activate(ref clientId, ClsctxAll, IntPtr.Zero, out clientObject);
+                if (hr != 0 || clientObject == null) throw Error("创建 WASAPI 客户端", hr);
+                client = (IAudioClient)clientObject;
+            }
+            finally
+            {
+                if (device != null) Marshal.ReleaseComObject(device);
+                Marshal.ReleaseComObject(enumerator);
+            }
+
+            blockAlign = channels * bits / 8;
+            WaveFormatEx format = new WaveFormatEx
+            {
+                wFormatTag = 1,
+                nChannels = (ushort)channels,
+                nSamplesPerSec = (uint)rate,
+                nBlockAlign = (ushort)blockAlign,
+                wBitsPerSample = (ushort)bits,
+                nAvgBytesPerSec = (uint)(rate * blockAlign)
+            };
+            int result = client.Initialize(0, AutoConvertPcm, BufferDuration, 0, ref format, IntPtr.Zero);
+            if (result != 0)
+            {
+                Marshal.ReleaseComObject(client);
+                throw Error("初始化 WASAPI 播放", result);
+            }
+
+            result = client.GetBufferSize(out bufferFrames);
+            if (result != 0) throw Error("读取 WASAPI 缓冲区", result);
+            Guid renderId = typeof(IAudioRenderClient).GUID;
+            object renderObject;
+            result = client.GetService(ref renderId, out renderObject);
+            if (result != 0 || renderObject == null) throw Error("获取 WASAPI 播放客户端", result);
+            render = (IAudioRenderClient)renderObject;
+            result = client.Start();
+            if (result != 0) throw Error("启动 WASAPI 播放", result);
+            started = true;
+        }
+
+        public void Write(byte[] data)
+        {
+            int offset = 0;
+            while (offset < data.Length)
+            {
+                int bytes = Math.Min(data.Length - offset, (int)bufferFrames * blockAlign);
+                uint frames = (uint)(bytes / blockAlign);
+                if (frames == 0) return;
+
+                uint padding;
+                int result = client.GetCurrentPadding(out padding);
+                if (result != 0) throw Error("读取 WASAPI 缓冲区状态", result);
+                if (frames + padding > bufferFrames) return;
+
+                IntPtr buffer;
+                result = render.GetBuffer(frames, out buffer);
+                if (result != 0) throw Error("获取 WASAPI 播放缓冲区", result);
+                Marshal.Copy(data, offset, buffer, (int)frames * blockAlign);
+                result = render.ReleaseBuffer(frames, 0);
+                if (result != 0) throw Error("提交 WASAPI 播放数据", result);
+                offset += bytes;
+            }
         }
 
         public void Dispose()
         {
-            if (handle == IntPtr.Zero) return;
-            waveOutReset(handle);
-            for (int i = 0; i < Buffers; i++)
+            IAudioClient active = client;
+            IAudioRenderClient sink = render;
+            client = null;
+            render = null;
+            if (started && active != null)
             {
-                waveOutUnprepareHeader(handle, hdrs[i], HdrSize);
-                Marshal.FreeHGlobal(hdrs[i]);
-                Marshal.FreeHGlobal(data[i]);
+                try { active.Stop(); } catch (Exception) { }
+                started = false;
             }
-            waveOutClose(handle);
-            handle = IntPtr.Zero;
+            if (sink != null) Marshal.FinalReleaseComObject(sink);
+            if (active != null) Marshal.FinalReleaseComObject(active);
         }
     }
 }
