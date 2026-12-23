@@ -107,7 +107,6 @@ namespace MiTvMic
         const string RenderKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render";
         const string PkeyDevice = "{a45c254e-df1c-4efd-8020-67d146a850e0}";
         const string PkeyAdapter = "{b3f8fa53-0004-438e-9003-51a46e139bfc}";
-        const string PkeyInterface = "{233164c8-1b2c-4c7d-bc68-b671687a2567}";
 
         [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
         static extern int CM_Locate_DevNodeW(out int devInst, string deviceId, int flags);
@@ -205,21 +204,6 @@ namespace MiTvMic
                 if (e.Pnp != Pnp.Absent) list.Add(e);
             }
             return list;
-        }
-
-        // 播放端点对应的 KS 设备接口路径，用来在打开前匹配当前 WinMM 设备号。
-        public static string InterfaceOf(string endpointId)
-        {
-            if (string.IsNullOrEmpty(endpointId)) return "";
-            int dot = endpointId.LastIndexOf('.');
-            string key = dot >= 0 ? endpointId.Substring(dot + 1) : endpointId;
-            using (RegistryKey props = Registry.LocalMachine.OpenSubKey(RenderKey + "\\" + key + "\\Properties"))
-            {
-                if (props == null) return "";
-                string path = Str(props, PkeyInterface + ",1");
-                int at = path.IndexOf("\\\\?\\", StringComparison.Ordinal);
-                return at >= 0 ? path.Substring(at) : path;
-            }
         }
 
         public static Card Probe(string device)
