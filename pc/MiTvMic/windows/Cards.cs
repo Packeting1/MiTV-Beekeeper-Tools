@@ -99,9 +99,9 @@ namespace MiTvMic
     }
 
     // 虚拟声卡的状态判定：
-    // - 直接读取 MMDevices 端点并保存稳定的端点 ID，不再依赖会随设备顺序变化的 winmm 数字设备号。
-    // - 被 pnputil 禁用的端点仍会保留 DeviceState，因此是否可用以设备管理器状态为准。
-    // - 刚安装驱动时播放端处于「未激活」：注册表状态为 1，但设备节点尚未启动，需等待数分钟或重启。
+    // - 播放端按 MMDevice 端点 ID 打开，这个 ID 不随设备增减改变
+    // - 被 pnputil 禁用的端点仍保留 DeviceState，因此是否可用以设备管理器状态为准
+    // - 刚安装驱动时播放端处于「未激活」：注册表状态为 1，但设备节点尚未启动，需等待数分钟或重启
     static class Cards
     {
         const string RenderKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render";
@@ -198,8 +198,8 @@ namespace MiTvMic
             List<Endpoint> list = new List<Endpoint>();
             foreach (Endpoint e in ReadAll())
             {
-                if (e.Name.IndexOf(device, StringComparison.OrdinalIgnoreCase) < 0
-                    && e.Adapter.IndexOf(device, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                // 配置里可能写端点名、声卡名，或声音设置显示的「端点名 (声卡名)」
+                if ((e.Name + " (" + e.Adapter + ")").IndexOf(device, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 e.Pnp = PnpOf(e.PnpId);
                 if (e.Pnp != Pnp.Absent) list.Add(e);
             }

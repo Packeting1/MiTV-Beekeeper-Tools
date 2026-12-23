@@ -144,7 +144,7 @@ namespace MiTvMic
                         {
                             streaming = true;
                             Note("已连接 " + ip + "，" + (pair.Name.Length > 0 ? pair.Name + "，" : "") + f.Rate + " Hz "
-                                + f.Channels + " 声道 " + f.Bits + " 位，输出到 " + w.EndpointName, pair.Id);
+                                + f.Channels + " 声道 " + f.Bits + " 位，输出到 " + card.WaveName, pair.Id);
                         }
                     }
                     if (!stopped.WaitOne(0))

@@ -24,24 +24,6 @@ namespace MiTvMic
         // 控制台、多媒体、通信三个角色
         static readonly int[] Roles = { 0, 1, 2 };
 
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-        class MMDeviceEnumeratorCom { }
-
-        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IMMDeviceEnumerator
-        {
-            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
-            [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
-        }
-
-        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IMMDevice
-        {
-            [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, out IntPtr iface);
-            [PreserveSig] int OpenPropertyStore(int access, out IntPtr props);
-            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-        }
-
         // 已启用且在运行的录音端，返回 COM 用的端点 ID
         public static string FindId(string name)
         {
@@ -68,21 +50,6 @@ namespace MiTvMic
             return null;
         }
 
-        static string CurrentId(IMMDeviceEnumerator en, int role)
-        {
-            IMMDevice d;
-            if (en.GetDefaultAudioEndpoint(DataFlowCapture, role, out d) != 0 || d == null) return "";
-            try
-            {
-                string id;
-                return d.GetId(out id) == 0 && id != null ? id : "";
-            }
-            finally
-            {
-                Marshal.ReleaseComObject(d);
-            }
-        }
-
         public static MicState State(string name)
         {
             try
@@ -94,7 +61,7 @@ namespace MiTvMic
                 {
                     foreach (int role in Roles)
                     {
-                        if (!CurrentId(en, role).Equals(id, StringComparison.OrdinalIgnoreCase)) return MicState.NotDefault;
+                        if (!CoreAudio.DefaultId(en, DataFlowCapture, role).Equals(id, StringComparison.OrdinalIgnoreCase)) return MicState.NotDefault;
                     }
                     return MicState.IsDefault;
                 }
@@ -116,7 +83,7 @@ namespace MiTvMic
             IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
             try
             {
-                foreach (int role in Roles) list.Add("角色 " + role + ": " + CurrentId(en, role));
+                foreach (int role in Roles) list.Add("角色 " + role + ": " + CoreAudio.DefaultId(en, DataFlowCapture, role));
             }
             finally
             {
