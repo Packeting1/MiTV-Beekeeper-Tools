@@ -1,19 +1,17 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace MiTvMic
 {
     sealed class WaveOut : IDisposable
     {
-        public const int Mapper = -1;
+        const int Mapper = -1;
 
-        public sealed class Dev
-        {
-            public int Index;
-            public string Name;
-        }
+        // DRV_QUERYFUNCTIONINSTANCEID / ...SIZE：取 winmm 设备对应的 MMDevice 端点 ID
+        const uint QueryEndpointId = 0x811;
+        const uint QueryEndpointIdSize = 0x812;
 
         const int Buffers = 6;
         const uint WhdrDone = 1;
@@ -36,18 +34,6 @@ namespace MiTvMic
             public IntPtr lpNext, reserved;
         }
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-        struct WaveOutCaps
-        {
-            public ushort mid, pid;
-            public uint ver;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-            public string name;
-            public uint formats;
-            public ushort channels, reserved;
-            public uint support;
-        }
-
         [DllImport("winmm.dll")] static extern int waveOutOpen(out IntPtr h, int id, ref WaveFormatEx f, IntPtr cb, IntPtr inst, int flags);
         [DllImport("winmm.dll")] static extern int waveOutClose(IntPtr h);
         [DllImport("winmm.dll")] static extern int waveOutReset(IntPtr h);
@@ -55,27 +41,26 @@ namespace MiTvMic
         [DllImport("winmm.dll")] static extern int waveOutUnprepareHeader(IntPtr h, IntPtr hdr, int size);
         [DllImport("winmm.dll")] static extern int waveOutWrite(IntPtr h, IntPtr hdr, int size);
         [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
-        [DllImport("winmm.dll", CharSet = CharSet.Auto)] static extern int waveOutGetDevCaps(IntPtr id, out WaveOutCaps c, int size);
+        [DllImport("winmm.dll")] static extern int waveOutMessage(IntPtr id, uint msg, out IntPtr size, IntPtr unused);
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int waveOutMessage(IntPtr id, uint msg, StringBuilder text, IntPtr size);
 
         static readonly int HdrSize = Marshal.SizeOf(typeof(WaveHdr));
         static readonly int FlagsOffset = (int)Marshal.OffsetOf(typeof(WaveHdr), "dwFlags");
 
-        // winmm 只列已启用的播放端，名字最多 31 个字符（被截断）
-        public static List<Dev> Devices()
+        // winmm 设备号会随设备增减变化，打开前按端点 ID 找回当前设备号；空 ID 表示系统默认播放端
+        static int Resolve(string endpointId)
         {
-            List<Dev> list = new List<Dev>();
+            if (string.IsNullOrEmpty(endpointId)) return Mapper;
             int n = waveOutGetNumDevs();
             for (int i = 0; i < n; i++)
             {
-                WaveOutCaps c;
-                if (waveOutGetDevCaps((IntPtr)i, out c, Marshal.SizeOf(typeof(WaveOutCaps))) != 0) continue;
-                if (string.IsNullOrEmpty(c.name)) continue;
-                Dev d = new Dev();
-                d.Index = i;
-                d.Name = c.name;
-                list.Add(d);
+                IntPtr size;
+                if (waveOutMessage((IntPtr)i, QueryEndpointIdSize, out size, IntPtr.Zero) != 0) continue;
+                StringBuilder id = new StringBuilder((int)size / 2);
+                if (waveOutMessage((IntPtr)i, QueryEndpointId, id, size) != 0) continue;
+                if (id.ToString().Equals(endpointId, StringComparison.OrdinalIgnoreCase)) return i;
             }
-            return list;
+            throw new IOException("播放端点当前不可用：" + endpointId);
         }
 
         IntPtr handle;
@@ -84,7 +69,7 @@ namespace MiTvMic
         readonly int bufSize;
         int next;
 
-        public WaveOut(int device, int rate, int channels, int bits)
+        public WaveOut(string endpointId, int rate, int channels, int bits)
         {
             WaveFormatEx f = new WaveFormatEx();
             f.wFormatTag = 1;
@@ -93,7 +78,7 @@ namespace MiTvMic
             f.wBitsPerSample = (ushort)bits;
             f.nBlockAlign = (ushort)(channels * bits / 8);
             f.nAvgBytesPerSec = (uint)(rate * f.nBlockAlign);
-            int rc = waveOutOpen(out handle, device, ref f, IntPtr.Zero, IntPtr.Zero, 0);
+            int rc = waveOutOpen(out handle, Resolve(endpointId), ref f, IntPtr.Zero, IntPtr.Zero, 0);
             if (rc != 0) throw new IOException("waveOutOpen 失败：" + rc);
             bufSize = rate / 50 * f.nBlockAlign;
             for (int i = 0; i < Buffers; i++)

@@ -128,7 +128,7 @@ namespace MiTvMic
                     Note("电视拒绝了该口令，请扫描已配对电视或重新配对");
                     return;
                 }
-                using (WaveOut w = new WaveOut(card.WaveIndex, f.Rate, f.Channels, f.Bits))
+                using (WaveOut w = new WaveOut(card.EndpointId, f.Rate, f.Channels, f.Bits))
                 {
                     int chunk = f.Rate / 50 * f.Channels * f.Bits / 8;
                     bool streaming = false;
@@ -144,7 +144,7 @@ namespace MiTvMic
                         {
                             streaming = true;
                             Note("已连接 " + ip + "，" + (pair.Name.Length > 0 ? pair.Name + "，" : "") + f.Rate + " Hz "
-                                + f.Channels + " 声道 " + f.Bits + " 位，输出到 " + card.ShortName, pair.Id);
+                                + f.Channels + " 声道 " + f.Bits + " 位，输出到 " + card.WaveName, pair.Id);
                         }
                     }
                     if (!stopped.WaitOne(0))
