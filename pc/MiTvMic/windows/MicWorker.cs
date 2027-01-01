@@ -131,21 +131,23 @@ namespace MiTvMic
                 using (WaveOut w = new WaveOut(card.EndpointId, f.Rate, f.Channels, f.Bits))
                 {
                     int chunk = f.Rate / 50 * f.Channels * f.Bits / 8;
+                    string connected = "已连接 " + ip + "，" + (pair.Name.Length > 0 ? pair.Name + "，" : "") + f.Rate + " Hz "
+                        + f.Channels + " 声道 " + f.Bits + " 位，输出到 " + card.WaveName;
+                    string silent = "已连接 " + ip + "，电视传来的一直是静音，请检查电视麦克风";
+                    int zeroChunks = 0;     // 连续全零的块数，每块 20 ms
                     bool streaming = false;
                     while (Wanted(pair))
                     {
                         byte[] b = Protocol.ReadFully(s, chunk);
                         if (b == null) break;
                         if (!Wanted(pair)) break;
+                        // 必须在应用增益之前判断，否则电脑端增益调到 0 也会算作静音
+                        zeroChunks = Array.TrueForAll(b, x => x == 0) ? zeroChunks + 1 : 0;
                         float gain = Config.Gain;
                         if (gain != 1 && f.Bits == 16) ApplyGain(b, gain);
                         w.Write(b);
-                        if (!streaming)
-                        {
-                            streaming = true;
-                            Note("已连接 " + ip + "，" + (pair.Name.Length > 0 ? pair.Name + "，" : "") + f.Rate + " Hz "
-                                + f.Channels + " 声道 " + f.Bits + " 位，输出到 " + card.WaveName, pair.Id);
-                        }
+                        streaming = true;
+                        Note(zeroChunks < 250 ? connected : silent, pair.Id);   // 250 块 = 5 秒
                     }
                     if (!stopped.WaitOne(0))
                     {
