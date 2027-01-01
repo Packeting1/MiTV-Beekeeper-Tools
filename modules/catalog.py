@@ -126,7 +126,13 @@ def java_source(entries):
             )
             if entry.get("companion"):
                 group += ".companion(%s)" % quote(by_key[entry["companion"]]["asset"])
-        for field, call in (("fix", "fix"), ("base", "base"), ("zygisk", "zygisk"), ("fw_only", "fwOnly")):
+        for field, call in (
+            ("fix", "fix"),
+            ("base", "base"),
+            ("zygisk", "zygisk"),
+            ("fw_only", "fwOnly"),
+            ("fw_min", "fwMin"),
+        ):
             if ui.get(field):
                 group += "." + call + "()"
         if entry.get("update_asset"):

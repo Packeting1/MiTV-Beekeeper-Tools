@@ -471,7 +471,7 @@
       "title": "LDM 局部调光修复",
       "desc": "调整局部调光参数，减轻 HDR / 杜比视界过曝。",
       "fix": true,
-      "fw_only": true
+      "fw_min": true
     }
   },
   {

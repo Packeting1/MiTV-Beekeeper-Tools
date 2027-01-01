@@ -30,6 +30,9 @@ final class Group {
   /** 只适用于 Catalog.FIRMWARE：其它固件上未安装时不能勾选。 */
   boolean fwOnly;
 
+  /** 适用于 Catalog.FIRMWARE 及更新的固件：更旧的固件上未安装时不能勾选。 */
+  boolean fwMin;
+
   ItemView box;
 
   /** render 时给勾选框设的状态；应用类只在用户改过勾选时才处理，避免“部分禁用”的组被一并恢复。 */
@@ -106,6 +109,11 @@ final class Group {
 
   Group fwOnly() {
     this.fwOnly = true;
+    return this;
+  }
+
+  Group fwMin() {
+    this.fwMin = true;
     return this;
   }
 

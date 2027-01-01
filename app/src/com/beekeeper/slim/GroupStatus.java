@@ -10,8 +10,12 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
 import java.util.LinkedHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class GroupStatus extends Part {
+  private static final Pattern OS_VERSION = Pattern.compile("^OS(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)");
+
   GroupStatus(MainActivity a) {
     super(a);
   }
@@ -51,7 +55,7 @@ final class GroupStatus extends Part {
       }
       if (fwMismatch(g) && !modInstalled(g)) {
         g.box.setChecked(false);
-        g.box.setLocked(true, "仅适用于 " + FIRMWARE + "，当前固件为 " + Build.VERSION.INCREMENTAL);
+        g.box.setLocked(true, fwRequirement(g) + "，当前固件为 " + Build.VERSION.INCREMENTAL);
       }
     }
     if (a.voiceKey != null) a.voiceKey.syncVisible();
@@ -72,7 +76,24 @@ final class GroupStatus extends Part {
 
   /** 固件相关的模块在其它固件上：未安装的不能勾选，已安装的仍可取消。 */
   boolean fwMismatch(Group g) {
+    if (g.fwMin) return !atLeast(Build.VERSION.INCREMENTAL, FIRMWARE);
     return g.fwOnly && !FIRMWARE.equals(Build.VERSION.INCREMENTAL);
+  }
+
+  private static String fwRequirement(Group g) {
+    return g.fwMin ? "需要 " + FIRMWARE + " 或更高版本" : "仅适用于 " + FIRMWARE;
+  }
+
+  /** 按 OS3.0.109.0 这样的数字段比较；格式不认识时按不满足处理。 */
+  private static boolean atLeast(String version, String min) {
+    Matcher v = OS_VERSION.matcher(version);
+    Matcher m = OS_VERSION.matcher(min);
+    if (!v.find() || !m.find()) return false;
+    for (int i = 1; i <= 4; i++) {
+      int diff = Integer.parseInt(v.group(i)) - Integer.parseInt(m.group(i));
+      if (diff != 0) return diff > 0;
+    }
+    return true;
   }
 
   void confirmEnable(final Group g) {
@@ -245,7 +266,7 @@ final class GroupStatus extends Part {
           t = g.zygisk ? "当前：未开启" : "当前：未安装";
         }
         if (fwMismatch(g)) {
-          t += "\n固件不匹配：仅适用于 " + FIRMWARE + "，当前为 " + Build.VERSION.INCREMENTAL;
+          t += "\n固件不匹配：" + fwRequirement(g) + "，当前为 " + Build.VERSION.INCREMENTAL;
           lv = ItemView.WARN;
         }
         g.box.setActual(modInstalled(g));
