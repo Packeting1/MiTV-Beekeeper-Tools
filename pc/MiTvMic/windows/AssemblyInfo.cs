@@ -3,5 +3,5 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("MiTvMic 电视麦克风")]
 [assembly: AssemblyProduct("MiTvMic")]
-[assembly: AssemblyVersion("2026.12.8")]
-[assembly: AssemblyFileVersion("2026.12.8")]
+[assembly: AssemblyVersion("2027.1.1")]
+[assembly: AssemblyFileVersion("2027.1.1")]
