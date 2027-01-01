@@ -563,7 +563,8 @@ final class ReceiverModel: ObservableObject {
                 } receive: { data in
                     guard let output, let format else { throw MicError.invalidFormat }
                     try output.enqueue(data, control: control)
-                    zeroChunks = data.allSatisfy { $0 == 0 } ? zeroChunks + 1 : 0
+                    // 直接遍历 Data 要慢数倍
+                    zeroChunks = data.withUnsafeBytes { $0.allSatisfy { $0 == 0 } } ? zeroChunks + 1 : 0
                     let silent = zeroChunks >= 250   // 250 块 = 5 秒
                     if silent != reportedSilent {
                         reportedSilent = silent
