@@ -682,7 +682,7 @@ namespace MiTvMic
             else if (!Config.Enabled) done = link == "推流已关闭";
             else if (selected == null) done = link.StartsWith("未选择");
             else if (s.ConnectedTo(selected.Id)) done = true;
-            else if (link.StartsWith("电视连接失败") || link.StartsWith("电视拒绝"))
+            else if (link.StartsWith("电视连接失败") || link.StartsWith("电视拒绝") || link.StartsWith(MicWorker.OutputFailure))
             {
                 done = true;
                 ok = false;

@@ -9,6 +9,8 @@ namespace MiTvMic
     // 推流循环，由后台进程和 `MiTvMic run` 使用。
     sealed class MicWorker
     {
+        public const string OutputFailure = "电脑音频输出失败";
+
         readonly ManualResetEvent stopped = new ManualResetEvent(false);
         Thread thread;
         volatile Socket current;
@@ -48,7 +50,8 @@ namespace MiTvMic
                 catch (Exception e)
                 {
                     if (stopped.WaitOne(0)) break;
-                    Note("电视连接失败（" + e.Message + "），正在重试");
+                    string reason = e is WaveOutException ? OutputFailure : "电视连接失败";
+                    Note(reason + "（" + e.Message + "），正在重试");
                 }
                 if (stopped.WaitOne(pause)) break;
             }
