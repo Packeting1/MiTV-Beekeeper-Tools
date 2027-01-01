@@ -42,6 +42,7 @@ final class ReceiverModel: ObservableObject {
         case located(String)
         case connecting(String)
         case receiving(StreamFormat, String)
+        case silent(String)
         case retry(String)
     }
 
@@ -217,6 +218,8 @@ final class ReceiverModel: ObservableObject {
             let name = displays.first { $0.id == displayID }.map { Self.title($0) } ?? "电视"
             streamMessage = "已连接 \(address)，\(name)，\(format.rate) Hz \(format.channels) 声道 \(format.bits) 位，"
                 + "输出到 \(BlackHoleDevice.name)"
+        case let .silent(address):
+            streamMessage = "已连接 \(address)，电视传来的一直是静音，请检查电视麦克风"
         case let .retry(message):
             phase = .retrying
             format = nil
@@ -552,16 +555,19 @@ final class ReceiverModel: ObservableObject {
                 report(.connecting(address))
                 var format: StreamFormat?
                 var output: BlackHoleOutput?
-                var receivedAudio = false
+                var zeroChunks = 0          // 连续全零的块数，每块 20 ms
+                var reportedSilent: Bool?   // nil 表示还没收到音频
                 try client.stream(address: address, token: credential.token, control: control) { incoming in
                     format = incoming
                     output = try BlackHoleOutput(device: device, sourceFormat: incoming)
                 } receive: { data in
                     guard let output, let format else { throw MicError.invalidFormat }
                     try output.enqueue(data, control: control)
-                    if !receivedAudio {
-                        receivedAudio = true
-                        report(.receiving(format, address))
+                    zeroChunks = data.allSatisfy { $0 == 0 } ? zeroChunks + 1 : 0
+                    let silent = zeroChunks >= 250   // 250 块 = 5 秒
+                    if silent != reportedSilent {
+                        reportedSilent = silent
+                        report(silent ? .silent(address) : .receiving(format, address))
                     }
                 }
             } catch {
