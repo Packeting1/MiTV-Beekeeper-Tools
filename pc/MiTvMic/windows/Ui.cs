@@ -262,19 +262,15 @@ namespace MiTvMic
                 trayBox.IsChecked = Config.ShowTray;
         }
 
-        const double GainMin = 0, GainMax = 3;
-
         static string GainLabel(double gain)
         {
             return gain.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "×";
         }
 
-        // 配置里的值可能被手改成范围外或无法识别，滑块只显示范围内的值
         void ShowGain(float gain)
         {
-            double v = float.IsNaN(gain) ? 1 : Math.Max(GainMin, Math.Min(GainMax, gain));
-            gainSlider.Value = v;
-            gainText.Text = GainLabel(v);
+            gainSlider.Value = gain;
+            gainText.Text = GainLabel(gain);
         }
 
         // 拖动期间只更新文字，停手后再写配置；后台进程每个音频块都会重新读增益

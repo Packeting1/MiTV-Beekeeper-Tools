@@ -329,7 +329,10 @@ namespace MiTvMic
             get
             {
                 float g;
-                return float.TryParse(Get("gain", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out g) ? g : 1;
+                // 手改配置也使用滑块的范围，避免界面显示 0 倍时后台仍在输出声音。
+                if (!float.TryParse(Get("gain", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out g)
+                    || float.IsNaN(g) || float.IsInfinity(g)) return 1;
+                return Math.Max(0, Math.Min(3, g));
             }
         }
     }
