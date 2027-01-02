@@ -48,7 +48,7 @@ namespace MiTvMic
                 catch (Exception e)
                 {
                     if (stopped.WaitOne(0)) break;
-                    Note("电视连接失败（" + e.Message + "），正在重试");
+                    Note((e is WaveOutException ? "电脑音频输出失败" : "电视连接失败") + "（" + e.Message + "），正在重试");
                 }
                 if (stopped.WaitOne(pause)) break;
             }
