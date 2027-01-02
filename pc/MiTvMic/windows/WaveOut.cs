@@ -72,7 +72,7 @@ namespace MiTvMic
         readonly IntPtr[] hdrs = new IntPtr[Buffers];
         readonly IntPtr[] data = new IntPtr[Buffers];
         readonly int bufSize;
-        int next, prepared;
+        int next;
 
         public WaveOut(string endpointId, int rate, int channels, int bits)
         {
@@ -86,17 +86,6 @@ namespace MiTvMic
             int rc = waveOutOpen(out handle, Resolve(endpointId), ref f, IntPtr.Zero, IntPtr.Zero, 0);
             if (rc != 0) throw new WaveOutException("waveOutOpen 失败：" + rc);
             bufSize = rate / 50 * f.nBlockAlign;
-            // 构造失败时调用方的 using 尚未生效，回收已经打开的设备和部分缓冲区。
-            try { PrepareBuffers(); }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
-
-        void PrepareBuffers()
-        {
             for (int i = 0; i < Buffers; i++)
             {
                 data[i] = Marshal.AllocHGlobal(bufSize);
@@ -105,9 +94,7 @@ namespace MiTvMic
                 h.lpData = data[i];
                 h.dwBufferLength = (uint)bufSize;
                 Marshal.StructureToPtr(h, hdrs[i], false);
-                int rc = waveOutPrepareHeader(handle, hdrs[i], HdrSize);
-                if (rc != 0) throw new WaveOutException("waveOutPrepareHeader 失败：" + rc);
-                prepared++;
+                waveOutPrepareHeader(handle, hdrs[i], HdrSize);
                 // 标成「已播完」，第一轮写入才不会被当成缓冲全满
                 Marshal.WriteInt32(hdrs[i], FlagsOffset, Marshal.ReadInt32(hdrs[i], FlagsOffset) | (int)WhdrDone);
             }
@@ -130,7 +117,7 @@ namespace MiTvMic
             waveOutReset(handle);
             for (int i = 0; i < Buffers; i++)
             {
-                if (i < prepared) waveOutUnprepareHeader(handle, hdrs[i], HdrSize);
+                waveOutUnprepareHeader(handle, hdrs[i], HdrSize);
                 Marshal.FreeHGlobal(hdrs[i]);
                 Marshal.FreeHGlobal(data[i]);
             }
